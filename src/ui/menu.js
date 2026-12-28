@@ -3,6 +3,7 @@ import { clock } from './fmt.js';
 import { sound } from './sound.js';
 import { bindMusic, musicControls } from './music.js';
 import { SIZES } from '../sim/worldgen.js';
+import { touch, canFull, goFull } from './device.js';
 import { openChronicle } from './chronicle.js';
 
 export function createMenu(G) {
@@ -32,16 +33,18 @@ export function createMenu(G) {
       <div class="acts2">${btn('sound',sound.muted?'Включить эффекты':'Выключить эффекты')}${btn('tasks',prefs.tasks?'Скрыть задания':'Показать задания')}</div>
       <span class="why">Качество графики</span>${options('quality',[[0,'Низкое'],[1,'Среднее'],[2,'Высокое']])}
       <span class="why">Масштаб интерфейса</span>${options('scale',[.8,1,1.15,1.3,1.5].map(v=>[v,Math.round(v*100)+'%']))}
-      <details><summary>Управление</summary><p>Левая кнопка выбирает землю или армию, правая отдаёт приказ. Shift добавляет точку пути. Tab выбирает свободное войско.</p>
+      ${touch ? `${canFull()?btn('full',document.fullscreenElement?'Выйти из полного экрана':'Во весь экран'):'<p class="why">Чтобы убрать панели браузера, нажми «Поделиться» и «На экран Домой».</p>'}
+      <details><summary>Управление</summary><p>Один палец двигает карту, два пальца меняют масштаб. Касание выбирает землю или отряд.</p><p>Выбери отряд и коснись другой земли: появятся кнопки похода и нападения. Долгое касание своего отряда добавляет его к группе, долгое касание земли ставит метку.</p><p>Долгое касание кнопки покажет подсказку.</p></details>` : `<details><summary>Управление</summary><p>Левая кнопка выбирает землю или армию, правая отдаёт приказ. Shift добавляет точку пути. Tab выбирает свободное войско.</p>
       <p>Зажми левую кнопку и обведи отряды. Shift и щелчок меняют состав. Shift + 1–9 запоминает группу, Alt + 1–9 выбирает её.</p>
       <p>WASD или перетаскивание правой кнопкой двигают карту. Колесо меняет масштаб, зажатая средняя кнопка вращает камеру. Home возвращает к столице.</p>
-      <p>T — наука, E — хозяйство, Y — дипломатия, K — двор, L — земли, G — цели, 1–8 — силы, P — пауза. Пробел переносит к событию, J открывает журнал, Enter — чат. Alt и щелчок ставят метку.</p></details>
+      <p>T — наука, E — хозяйство, Y — дипломатия, K — двор, L — земли, G — цели, 1–8 — силы, P — пауза. Пробел переносит к событию, J открывает журнал, Enter — чат. Alt и щелчок ставят метку.</p></details>`}
       ${btn('chat','Чат и журнал')}${btn('exit','В главное меню','ghost')}</div>`);
   }
   delegate(card,'click',async (a,d)=>{
     if (a==='back') return toggle(false);
     if (a==='pause') { G.send({t:'pause',v:!G.st.paused}); return toggle(false); }
     if (a==='chron') return openChronicle(G,card,()=>toggle(true));
+    if (a==='full') { goFull(); return toggle(false); }
     if (a==='exit') return G.exit();
     if (a==='save' || a==='export' || a==='copy') {
       toggle(false);

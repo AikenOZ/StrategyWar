@@ -14,9 +14,10 @@ import { createMenu } from './menu.js';
 import { createTasks } from './tasks.js';
 import { createWar } from './war.js';
 import { createBuild } from './build.js';
+import { isPhone, portrait } from './device.js';
 
 const PREF = 'pantheon.ui';
-export function loadPrefs() { try { return { scale: 1, quality: 2, tasks: true, ...JSON.parse(localStorage.getItem(PREF) || '{}') }; } catch { return { scale: 1, quality: 2, tasks: true }; } }
+export function loadPrefs() { try { return { scale: 1, quality: isPhone() ? 1 : 2, tasks: true, ...JSON.parse(localStorage.getItem(PREF) || '{}') }; } catch { return { scale: 1, quality: isPhone() ? 1 : 2, tasks: true }; } }
 export function savePrefs(p) { try { localStorage.setItem(PREF, JSON.stringify(p)); } catch {} }
 
 export function createGameUI({ root, canvas, world, session, renderer: R, app }) {
@@ -31,6 +32,14 @@ export function createGameUI({ root, canvas, world, session, renderer: R, app })
     sel: view.sel, sheet: '', mode: null, dirtyAt: 0,
     savePrefs: () => savePrefs(prefs),
     dirty() { G.dirtyAt = 1; },
+    /** На телефоне открыто что-то одно: иначе окна перекрывают друг друга и карту. */
+    solo(name) {
+      if (!isPhone()) return;
+      if (name !== 'build' && G.build?.visible) G.build.open(false);
+      if (name !== 'war' && G.war?.open) G.war.toggle(false);
+      if (name !== 'sheet' && G.sheet) G.openSheet('');
+      if (name !== 'panel' && name !== 'sheet' && G.panel.visible) G.panel.close();
+    },
     /** Проверить команду и отправить. Ошибка — тостом с причиной. */
     send(cmd, quiet) {
       const st = G.st; if (!st) return false; const r = check(world, st, G.pid, cmd);
@@ -39,11 +48,11 @@ export function createGameUI({ root, canvas, world, session, renderer: R, app })
       G.dirty(); return true;
     },
     can(cmd) { const st = G.st; return st ? check(world, st, G.pid, cmd) : { ok: false, err: '' }; },
-    select(o) { view.group = []; G.setMode(null); Object.assign(view.sel, { p: -1, s: -1, army: null, target:null, resource:null, scout:null, fleet:null, goal:null }, o); if (view.sel.army == null) view.path = null; else G.showPath(); G.panel.open(); G.dirty(); },
+    select(o) { G.solo('panel'); view.group = []; G.setMode(null); Object.assign(view.sel, { p: -1, s: -1, army: null, target:null, resource:null, scout:null, fleet:null, goal:null }, o); if (view.sel.army == null) view.path = null; else G.showPath(); G.panel.open(); G.dirty(); },
     showPath() { const a = G.army(view.sel.army); view.path = a && !a.sea && (a.to >= 0 || a.path.length) ? [...(a.to >= 0 ? [a.to] : []), ...a.path] : null; },
     army: id => id == null ? null : G.st?.armies.find(a => a.id === id) || null,
-    focus(p, d) { if (p >= 0) R.cam.focus(p, d || Math.min(R.cam.state.d, 70)); },
-    openSheet(name, tab) { G.sheet = G.sheet === name && !tab ? '' : name; if (tab) G.sheets.tab = tab; G.sheets.render(true); G.dirty(); },
+    focus(p, d) { if (p >= 0) { const half = isPhone() && G.panel.visible && !G.panel.mini; R.cam.focus(p, d || Math.min(R.cam.state.d, 70), true, half ? canvas.clientWidth * .24 : 0); } },
+    openSheet(name, tab) { G.sheet = G.sheet === name && !tab ? '' : name; if (G.sheet) G.solo('sheet'); if (tab) G.sheets.tab = tab; G.sheets.render(true); G.dirty(); },
     setMode(m) { G.mode = m; view.targets = []; if (!m?.build) view.buildSites = view.buildGhost = null; G.input.modeBar(); G.dirty(); },
     team: () => G.me?.team ?? 0,
     mate: i => i >= 0 && G.st.players[i] && G.st.players[i].team === G.team(),
@@ -94,7 +103,10 @@ export function createGameUI({ root, canvas, world, session, renderer: R, app })
     if (now - lastUi > 250 || G.dirtyAt) { try { refresh(now); } catch (e) { console.error(e); } }
   }
   raf = requestAnimationFrame(loop);
-  const onResize = () => R.resize(); addEventListener('resize', onResize);
+  // Телефон держат вертикально: видна просьба повернуть, одиночная партия ждёт.
+  let turned = false;
+  const onResize = () => { R.resize(); if (portrait() !== turned) { turned = portrait(); if (session.role === 'solo') session.menuPause?.(turned || G.menu.visible); } };
+  addEventListener('resize', onResize); onResize();
 
   G.destroy = () => { alive = false; cancelAnimationFrame(raf); removeEventListener('resize', onResize); offs.forEach(f => f()); G.input.destroy(); G.hud.destroy(); G.panel.destroy(); root.innerHTML = ''; root.hidden = true; };
   musicTrack('game');

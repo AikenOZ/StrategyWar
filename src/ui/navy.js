@@ -1,3 +1,4 @@
+import { tt } from './device.js';
 import { routes } from './voyages.js';
 import { SHIPS } from '../sim/fleet.js';
 import { carriers,vessels } from '../sim/sea.js';
@@ -31,7 +32,7 @@ export function embark(G,a) {
 }
 export function flotilla(G,ships) {
   const ids=ships.map(f=>f.id);
-  let html=ships.map(row).join('')+'<p class="why">ПКМ по воде или туману — идти. Shift добавляет корабль к группе.</p>';
+  let html=ships.map(row).join('')+'<p class="why">'+tt('ПКМ по воде или туману — идти. Shift добавляет корабль к группе.','Коснись воды или тумана, чтобы плыть.')+'</p>';
   html+=order(G,{t:'naval',act:'explore',ids},'Авторазведка','btn main','Искать неизведанные воды и открывать берега')+' ';
   for(const [k,n] of Object.entries({move:'Идти',patrol:'Патруль',...(ships.every(f=>SHIPS[f.kind].atk)?{attack:'Перехват'}:{})}))
     html+='<button class="btn" data-a="naval" data-k="'+k+'">'+n+'</button> ';

@@ -33,8 +33,8 @@ export function createHud(G) {
 
   function openPop(key, anchor, html) {
     if (popFor === key && !pop.hidden) { closePop(); return; }
-    popFor = key; pop.hidden = false; pop._h = null; patch(pop, html); const r = anchor.getBoundingClientRect(), W = innerWidth;
-    pop.style.left = Math.max(4, Math.min(W - pop.offsetWidth - 4, r.left)) + 'px'; pop.style.top = (r.bottom + 4) + 'px'; pop.style.bottom = '';
+    popFor = key; pop.hidden = false; pop._h = null; patch(pop, html); const r = anchor.getBoundingClientRect();
+    const o = G.root.getBoundingClientRect(); pop.style.left = Math.max(4, Math.min(o.width - pop.offsetWidth - 4, r.left - o.left)) + 'px'; pop.style.top = (r.bottom + 4) + 'px'; pop.style.bottom = '';
     if (r.top > innerHeight / 2) { pop.style.top = ''; pop.style.bottom = (innerHeight - r.top + 4) + 'px'; }
   }
   function closePop() { pop.hidden = true; popFor = ''; }

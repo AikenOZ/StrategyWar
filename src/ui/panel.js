@@ -1,3 +1,4 @@
+import { tt, isPhone } from './device.js';
 import { islandPanel } from './voyages.js';
 import { districtSize } from '../sim/district.js';
 import { miningPlan } from '../sim/mining.js';
@@ -88,7 +89,7 @@ export function createPanel(G) {
   const box = el('aside#panel.plate', { hidden:true }), head = el('div.ph'), body = el('div.pb.scroll');
   const atk = createAttack(G);
   box.append(head,atk.root,body); G.root.append(box);
-  let portrait;
+  let portrait, full = -1;
   let tab = 'town', group = 'Еда', prev = -1, demolAsk = -1; const ui = { muster: 0, swap: -1, reloc: -1, ask: '' };
   function open() {
     G.sheet = ''; box.hidden = false;
@@ -119,7 +120,7 @@ export function createPanel(G) {
       <button class="btn" data-a="swap" aria-pressed="${ui.swap===s}">${icon('rebuild',{size:18})}<span>Заменить</span></button>
       ${demolAsk===s ? '<button class="btn danger" data-a="demolok" data-s="'+s+'">'+icon('demolish',{size:18})+'<span>Точно снести?</span><small>вернём 40%</small></button>' : '<button class="btn" data-a="demol" data-s="'+s+'">'+icon('demolish',{size:18})+'<span>Снести</span></button>'}
       </div>${G.can(up).err && b.lv<3 ? '<p class="why lack">'+esc(G.can(up).err)+'</p>' : ''}
-      ${ui.reloc===s ? '<p class="why">Щёлкни новый участок на схеме.</p>'+scheme(G.world,v,p,-1) : ''}${ui.swap===s ? swapList(p,v,b) : ''}
+      ${ui.reloc===s ? '<p class="why">'+tt('Щёлкни','Выбери')+' новый участок на схеме.</p>'+scheme(G.world,v,p,-1) : ''}${ui.swap===s ? swapList(p,v,b) : ''}
       <div class="row">${order(G,{t:'off',p,s,v:!b.off},b.off?'Запустить':'Остановить работу','btn sm ghost')}</div></div>
       ${k==='lumber' ? forestPanel(G,p,b) : ''}${B.train ? recruitment(G,p,v,b) : ''}`;
   }
@@ -236,7 +237,7 @@ export function createPanel(G) {
     return sec('Состав группы')+D.UK.filter(total).map(u=>'<div class="row">'+UI_[u]+' '+D.UNIT[u].n+'<span class="sp"></span>'+total(u)+'</div>').join('')+
       `${sec('Общий приказ')}<div class="row"><button class="btn sm main" data-a="march">Указать цель</button>
       <button class="btn sm" data-a="halt">Стоп</button></div>${stanceRow(G,units.map(a=>a.id))}
-      <p class="why">ПКМ — идти. Shift и щелчок меняют состав. Shift + цифра запоминает группу, Alt + цифра возвращает её.</p>
+      <p class="why">${tt('ПКМ — идти. Shift и щелчок меняют состав. Shift + цифра запоминает группу, Alt + цифра возвращает её.','Коснись земли, чтобы идти. Долгое касание отряда меняет состав группы.')}</p>
       ${sec('Выбрать отряд')}${units.map(a=>`<button class="it" data-a="army" data-id="${a.id}"><i class="ico">${unitIcon(a.u)}</i>${esc(provName(G.world,a.p))}<span class="sp"></span>${Math.round(count(a.u))} бойцов</button>`).join('')}`;
   }
   function army(a) {
@@ -245,7 +246,7 @@ export function createPanel(G) {
     return battle(p,G.st.prov[p]) + `<div class="kv"><dt>Дух</dt><dd>${pct(a.mor)}</dd><dt>Снабжение</dt><dd>${pct(a.sup)}</dd><dt>Опыт</dt><dd>${num(a.xp)}</dd></div>
       ${heroRow(G,a)}
       ${sec('Состав')}${D.UK.filter(u=>a.u[u]>=.5).map(u=>`<div class="row">${UI_[u]} ${D.UNIT[u].n} <span class="sp"></span>${Math.round(a.u[u])}</div>`).join('')}
-      ${a.o===G.pid ? `${G.st.prov[p].camp?.o===a.o ? '<p>Зимний лагерь · '+secs(G.st.prov[p].camp.until-G.st.time)+' · восстановление снабжения и духа</p>' : climate(G.world,G.st,p)?.temp<8 ? order(G,{t:'camp',a:a.id},'Зимний лагерь · 20 дерева','btn','Три минуты восстанавливает снабжение и дух стоящих здесь отрядов') : ''}${sec('Режим')}${stanceRow(G,[a.id])}${sec('Приказы')}<p class="why">Правая кнопка — идти или напасть. Shift — добавить точку пути. Из боя отступай в соседнюю безопасную землю.</p>
+      ${a.o===G.pid ? `${G.st.prov[p].camp?.o===a.o ? '<p>Зимний лагерь · '+secs(G.st.prov[p].camp.until-G.st.time)+' · восстановление снабжения и духа</p>' : climate(G.world,G.st,p)?.temp<8 ? order(G,{t:'camp',a:a.id},'Зимний лагерь · 20 дерева','btn','Три минуты восстанавливает снабжение и дух стоящих здесь отрядов') : ''}${sec('Режим')}${stanceRow(G,[a.id])}${sec('Приказы')}<p class="why">${tt('Правая кнопка — идти или напасть. Shift — добавить точку пути.','Коснись земли на карте, чтобы идти или напасть.')} Из боя отступай в соседнюю безопасную землю.</p>
       <div class="row"><button class="btn sm main" data-a="march">Указать цель</button>${order(G,{t:'stop',a:a.id},'Стоп')}
       ${order(G,{t:'split',a:a.id},'Разделить')}
       ${G.world.ports[p].length && !a.bt && a.to<0 ? `${embark(G,a)}<button class="btn" data-a="sail">Нанять корабли (${vessels(a)}) · ${cost(fare(a),G.me)}</button>` : ''}
@@ -256,6 +257,14 @@ export function createPanel(G) {
   function render() {
     if (box.hidden) return;
     const a = G.army(G.sel.army), p = a?.p ?? G.sel.p, v = G.st.prov[p];
+    if (!a || full !== a.id) full = -1;
+    // На телефоне свой отряд занимает угол, а не полэкрана: карта нужна, чтобы указать цель.
+    const mini = isPhone() && a?.o === G.pid && !a.bt && !a.sea && full !== a.id; box.classList.toggle('mini', mini);
+    if (mini) {
+      atk.reset(); G.view.worker = null; const g = G.view.group.map(G.army).filter(x => x?.o === G.pid), all = g.length > 1 ? g : [a], h = all.length < 2 && heroOf(G.st, a);
+      patch(head,`<button class="ib x" data-a="close" aria-label="Закрыть">${icon('close',{size:16})}</button><h2>${all.length > 1 ? 'Отряды · ' + all.length : 'Войско'} · ${Math.round(all.reduce((n,x) => n + count(x.u), 0))}</h2><div class="why">${all.length > 1 ? 'Коснись цели на карте' : 'Дух ' + pct(a.mor) + ' · припасы ' + pct(a.sup)}${h ? '<br><span class="gold">★ ' + esc(h.name) + '</span>' : ''}</div>`);
+      return patch(body, stanceRow(G, all.map(x => x.id)) + `<div class="row">${all.length > 1 ? '<button class="btn sm" data-a="halt">Стоп</button>' : order(G,{t:'stop',a:a.id},'Стоп')}<button class="btn sm" data-a="full">Подробнее</button></div>`);
+    }
     if(G.sel.fleet || G.sel.scout!=null) {
       atk.reset(); G.view.worker=null;
       const title=n=>patch(head,'<button class="ib x" data-a="close" aria-label="Закрыть">×</button><h2>'+n+'</h2>');
@@ -271,7 +280,7 @@ export function createPanel(G) {
       const dest=x.path.at(-1)??(x.to>=0?x.to:x.p);
       G.sel.p=x.p; G.sel.goal=x.goal==null?null:dest*TPP+x.goal;
       title('Разведчик №'+x.id);
-      return patch(body,'<p>'+JOBS[x.job]+(x.goal!=null?' · клетка '+(x.goal+1):'')+'</p><p>ПКМ по клетке отправит разведчика. По прибытии он останется на месте.</p><button class="btn main" data-a="guide">Указать клетку</button> '+order(G,{t:'scout',act:'explore',id:x.id},'Авторазведка')+' '+order(G,{t:'scout',act:'recall',id:x.id},'Домой'));
+      return patch(body,'<p>'+JOBS[x.job]+(x.goal!=null?' · клетка '+(x.goal+1):'')+'</p><p>'+tt('ПКМ по клетке','Касание клетки')+' отправит разведчика. По прибытии он останется на месте.</p><button class="btn main" data-a="guide">Указать клетку</button> '+order(G,{t:'scout',act:'explore',id:x.id},'Авторазведка')+' '+order(G,{t:'scout',act:'recall',id:x.id},'Домой'));
     }
     if (!v || !G.world.land[p]) return close();
     const seen = v.seen & (1<<G.team()), vis = v.vis & (1<<G.team()), own = v.o === G.pid;
@@ -361,6 +370,7 @@ export function createPanel(G) {
         }));
       }
     }
+    if (a === 'full') { full = G.sel.army; body.scrollTop = 0; }
     if (a === 'group') group=d.k;
     if (a === 'tile' && ui.reloc >= 0 && G.sel.s === ui.reloc) { if (G.send({t:'relocate',p:G.sel.p,s:ui.reloc,to:+d.s})) ui.reloc = -1; G.dirty(); return; }
     if (a === 'tile') { body.scrollTop=0; G.sel.s=+d.s; ui.swap = ui.reloc = -1; }
@@ -408,5 +418,5 @@ export function createPanel(G) {
     body.scrollTop = 0;
   }
   function openTab(k) { tab = k; body.scrollTop = 0; G.dirty(); }
-  return { destroy:()=>portrait?.dispose(), render,open,close,groupFor,selectWorker,openTab,get visible(){return !box.hidden;} };
+  return { destroy:()=>portrait?.dispose(), render,open,close,groupFor,selectWorker,openTab,get mini(){return box.classList.contains('mini');},get visible(){return !box.hidden;} };
 }

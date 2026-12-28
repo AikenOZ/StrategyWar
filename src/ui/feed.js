@@ -4,6 +4,7 @@ import { SIGN, clock } from './fmt.js';
 import { provName } from '../sim/worldgen.js';
 import { sound } from './sound.js';
 import { icon } from './icons.js';
+import { isPhone } from './device.js';
 import * as home from '../sim/home.js';
 
 // Правило: важное, где можно что-то сделать, идёт всплывающим уведомлением с кнопкой.
@@ -41,10 +42,12 @@ export function createFeed(G) {
     const box = el('div.toast.plate', { role: 'status' }); box._k = key; box._n = 1;
     const sp = el('span'); if (o.html) sp.innerHTML = txt; else sp.textContent = txt; if (o.bad) box.style.borderColor = 'rgba(200,67,43,.7)';
     box.append(sp, el('span.n'));
-    for (const [label, fn] of o.acts || []) box.append(el('button.btn.sm.main', { text: label, onclick: () => { fn(); box.remove(); } }));
-    if (o.p >= 0) box.append(el('button.btn.sm', { text: 'Показать', onclick: () => { G.focus(o.p, 45); G.select({ p: o.p }); box.remove(); } }));
+    const ta = el('div.ta'), nb = (o.acts?.length || 0) + (o.p >= 0 ? 1 : 0); box.classList.toggle('many', nb > 1);
+    for (const [label, fn] of o.acts || []) ta.append(el('button.btn.sm.main', { text: label, onclick: () => { fn(); box.remove(); } }));
+    if (o.p >= 0) ta.append(el('button.btn.sm', { text: 'Показать', onclick: () => { G.focus(o.p, 45); G.select({ p: o.p }); box.remove(); } }));
+    if (nb) box.append(ta);
     box.append(el('button.ib', { html: icon('close', { size: 14 }), 'aria-label': 'Закрыть', onclick: () => box.remove() }));
-    toasts.append(box); while (toasts.querySelectorAll('.toast').length > 4) toasts.querySelector('.toast').remove();
+    toasts.append(box); while (toasts.querySelectorAll('.toast').length > (isPhone() ? 2 : 3)) toasts.querySelector('.toast').remove(); place();
     box._tm = setTimeout(() => box.remove(), o.long ? 12000 : 6000);
   }
   function banner(txt, o = {}) {
@@ -54,7 +57,7 @@ export function createFeed(G) {
     if (o.goals) b.append(el('button.btn.sm', { text:'Цели', onclick:()=>{ if (G.sheet!=='goals') G.openSheet('goals'); b.remove(); } }));
     if (o.p >= 0) b.append(el('button.btn.sm', { text: 'Показать', onclick: () => { G.focus(o.p, 45); G.select({ p: o.p }); b.remove(); } }));
     b.append(el('button.btn.sm.ghost', { text: 'Понятно', onclick: () => b.remove() }));
-    toasts.prepend(b); const all = toasts.querySelectorAll('.banner'); if (all.length > 3) all[all.length - 1].remove();
+    toasts.prepend(b); const all = toasts.querySelectorAll('.banner'); if (all.length > 2) all[all.length - 1].remove(); place();
     if (o.ttl) setTimeout(() => b.remove(), o.ttl);
   }
   function events(list) {
@@ -92,14 +95,16 @@ export function createFeed(G) {
     patch(lines, show.map(l => `<div class="ln${t - l.t > 9000 ? ' old' : ''}">${l.html}${l.n > 1 ? ` <span class="gold">×${l.n}</span>` : ''}${open && l.p >= 0 ? `<button class="btn sm ghost" data-a="go" data-p="${l.p}">Показать</button>` : ''}</div>`).join(''));
     if (open && !lines._scrolled) lines.scrollTop = lines.scrollHeight;
   }
-  /** Уведомления между левым и правым листами, под подсказкой «что мешает». */
+  /** Уведомления узкой колонкой у левого края. Под целями, а если открыта карточка решения или «Война» — рядом с ними. */
   function place() {
-    const r = G.root.getBoundingClientRect(), side = ['#panel', '#sheet'].map(q => G.root.querySelector(q)).filter(x => x && !x.hidden);
-    let right = 0, left = 0; for (const x of side) right = Math.max(right, r.right - x.getBoundingClientRect().left + 8);
-    const w = G.root.querySelector('#war'); if (w && !w.hidden) left = w.getBoundingClientRect().right - r.left + 8;
-    // карточка решения стоит слева: если места справа от неё хватает, уведомления сдвигаем туда
-    const f = G.root.querySelector('#fate'); if (f && !f.hidden) { const e = f.getBoundingClientRect().right - r.left + 8; if (r.width - right - e > 300) left = Math.max(left, e); }
-    toasts.style.left = left + 'px'; toasts.style.right = right + 'px';
+    const r = G.root.getBoundingClientRect(), box = q => { const x = G.root.querySelector(q), b = x && !x.hidden && x.getBoundingClientRect(); return b && b.width && getComputedStyle(x).visibility !== 'hidden' ? b : null; };
+    let left = 10, top = 0; for (const q of ['#top', '#goal', '#ally', ...(isPhone() ? ['#bot .task'] : [])]) { const b = box(q); if (b && b.left - r.left < 200) top = Math.max(top, b.bottom - r.top + 8); }
+    const w = box('#war'), f = box('#fate'); if (w) { left = w.right - r.left + 8; top = w.top - r.top; }
+    if (f) { if (!w && r.height - (f.bottom - r.top) > 330) top = f.bottom - r.top + 8; else { left = Math.max(left, f.right - r.left + 8); top = f.top - r.top; } }
+    if (isPhone()) top = Math.max(top, box('#top').bottom - r.top + 6);
+    toasts.style.left = left + 'px'; toasts.style.top = top + 'px';
+    // не помещаются над отрядами — убираем самое старое
+    while (toasts.children.length > 1 && top + toasts.offsetHeight > r.height - (isPhone() ? 96 : 170)) (toasts.querySelector('.toast') || toasts.lastElementChild).remove();
   }
   delegate(lines, 'click', (a, d) => { if (a === 'go') { G.focus(+d.p, 45); G.select({ p: +d.p }); } });
   lines.addEventListener('scroll', () => { lines._scrolled = lines.scrollTop + lines.clientHeight < lines.scrollHeight - 8; });

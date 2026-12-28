@@ -19,6 +19,7 @@ const stages = [
 export function createTasks(G) {
   const box = G.hud.taskBox;
   let plan, attackP = -1;
+  const put = html => patch(box, html + '<button class="ib tx" data-a="hide" aria-label="Скрыть задание" title="Скрыть задание">×</button>');
   function render() {
     box.hidden = !G.prefs.tasks;
     if (box.hidden) return;
@@ -31,7 +32,7 @@ export function createTasks(G) {
     const prey = army && G.me.provs < 6 && G.war.targets().find(x => x.kind !== 'realm' && x.s.r >= 1.25);
     if (prey) {
       attackP = prey.p;
-      patch(box, `<div class="why">Совет</div><b>${prey.T.kind === 'search' ? 'Обыщи' : 'Напади на'}: ${targetName(G, prey.p)}</b><div class="row"><button class="btn sm main" data-a="attack">План нападения</button></div>`);
+      put(`<div class="why">Совет</div><b>${prey.T.kind === 'search' ? 'Обыщи' : 'Напади на'}: ${targetName(G, prey.p)}</b><div class="row"><button class="btn sm main" data-a="attack">План нападения</button></div>`);
       return;
     }
     attackP = -1;
@@ -45,12 +46,13 @@ export function createTasks(G) {
       k ? btn('lands','Найди место для постройки') : btn('tech','Открытия')+btn('goals','Цели партии');
     if (info) {
       const goal = info.stage === 0 ? (built.some(b=>['farm','fish','hunt'].includes(b.k)&&b.w&&!b.off) ? 'Жители · '+Math.floor(G.st.prov[G.me.cap].pop)+' / 8' : 'Наладь добычу еды') : info.stage === 1 ? '12 жителей и 2 постройки' : info.goal;
-      patch(box, `<button class="quest" data-a="goals" title="Цели партии"><i class="art hut"></i><span>${info.name}${info.next?' → '+info.next:''}<small>${goal}</small>${bar(info.progress)}</span></button><div class="row">${k?next:btn('goals','Цели партии')}</div>`);
+      put(`<button class="quest" data-a="goals" title="Цели партии"><i class="art hut"></i><span>${info.name}${info.next?' → '+info.next:''}<small>${goal}</small>${bar(info.progress)}</span></button><div class="row">${k?next:btn('goals','Цели партии')}</div>`);
       return;
     }
-    patch(box, '<div class="why">'+(k ? 'Первые шаги · '+(i+1)+' / '+stages.length : 'Совет державы')+'</div><b>'+(title || 'Выбери путь к победе')+'</b><div class="row">'+next+'</div>');
+    put('<div class="why">'+(k ? 'Первые шаги · '+(i+1)+' / '+stages.length : 'Совет державы')+'</div><b>'+(title || 'Выбери путь к победе')+'</b><div class="row">'+next+'</div>');
   }
   delegate(box,'click', a=>{
+    if (a==='hide') { G.prefs.tasks=false; G.savePrefs(); render(); G.dirty(); return G.feed.toast('Задания скрыты. Вернуть: меню ☰ → «Показать задания»'); }
     if (a==='attack' && attackP >= 0) { G.select({p:attackP}); G.focus(attackP,40); return; }
     if (a==='lands') G.openSheet('list');
     else if (a==='tech'||a==='goals') G.openSheet(a);

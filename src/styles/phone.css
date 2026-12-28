@@ -1,0 +1,146 @@
+/* Телефон боком. Всё под html.phone, класс ставит ui/device.js: касания и короткая сторона до 540 px. */
+html.touch, html.touch body { overscroll-behavior:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-text-size-adjust:100%; touch-action:manipulation; }
+html.touch input, html.touch textarea { -webkit-user-select:text; user-select:text; }
+#turn { display:none; }
+@media (orientation:portrait) {
+  html.phone #turn { position:fixed; inset:0; z-index:100; display:grid; place-content:center; justify-items:center; gap:.8rem; padding:1.5rem; text-align:center; background:#101b29; font-size:16px; }
+  html.phone #turn h2 { font-size:1.7rem; color:var(--gold); }
+  html.phone #turn p { margin:0; max-width:20rem; color:#e4dfd1; }
+  html.phone #turn .btn { min-height:3rem; font-size:16px; }
+  html.phone #turn .ph-ic { width:3.6rem; height:6.2rem; border:3px solid var(--gold); border-radius:.7rem; animation:ph-turn 2.4s ease-in-out infinite; }
+}
+@keyframes ph-turn { 0%,25% { transform:rotate(0); } 60%,100% { transform:rotate(-90deg); } }
+
+html.phone { font-size:calc(clamp(13px,3.6vh,15px) * var(--k)); --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px); --sb:env(safe-area-inset-bottom,0px); }
+html.phone #ui { left:var(--sl); right:var(--sr); --top-h:2.9rem; --bot-h:3.5rem; --mm:6.6rem; }
+html.phone #marks { left:calc(var(--sl) * -1); right:calc(var(--sr) * -1); }
+html.phone input:not([type=range]), html.phone select { font-size:16px; }
+html.phone .btn { min-height:2.8rem; }
+html.phone .btn.sm { min-height:2.55rem; padding:.2rem .7rem; font-size:.92rem; }
+html.phone .ib { min-width:2.7rem; height:2.7rem; }
+html.phone .seg button { min-height:2.6rem; font-size:.92rem; }
+html.phone .it { min-height:2.8rem; }
+html.phone :is(.why,.bad,.minor,.legend,.it .g span,.it .g small,.tc span,.tc small,.tech .h,.acts2 .btn small,.research span,.research small,.tgt small) { font-size:.86rem !important; }
+
+/* верх */
+html.phone #ui #top { flex-direction:row; align-items:stretch; height:var(--top-h); padding:.25rem .35rem 0; gap:.3rem; }
+html.phone #top .res, html.phone #top .clock { height:2.65rem; padding:.1rem .35rem; font-size:1rem; border-radius:.6rem; }
+html.phone #top .res { flex:0 1 auto; min-width:0; max-width:none; }
+html.phone #top .clock { flex:none; margin-left:auto; gap:.1rem; }
+html.phone #top .r { padding:0 .4rem; gap:.2rem; }
+html.phone #top .r .art { --size:1.35rem; }
+html.phone #top .r:nth-child(5), html.phone #top .r:nth-child(6) { display:inline-flex; }
+html.phone #top .realm-totals { display:none; }
+html.phone #top .clock .ib { min-width:2.65rem; height:2.2rem; }
+html.phone #top .forecast { font-size:.86rem; padding:0 .3rem 0 0; gap:.3rem; }
+html.phone #top .sky { font-size:1.4rem; }
+html.phone #ui #top .needs { top:calc(var(--top-h) + .25rem); left:auto; right:.4rem; transform:none; width:auto; max-width:16rem; padding:0; }
+html.phone #ui #goal { top:calc(var(--top-h) + 2.5rem); left:auto; right:.4rem; padding:.35rem .6rem; }
+html.phone #ui:has(#panel:not([hidden]),#sheet:not([hidden])) :is(#goal,.needs) { visibility:hidden; }
+html.phone #ui #ally { top:calc(var(--top-h) + .3rem); left:50%; transform:translateX(-50%); }
+
+/* низ: девять кнопок с подписями и мини-карта в углу */
+html.phone #bot .dock { left:.3rem; right:calc(var(--mm) + .8rem); bottom:calc(.25rem + var(--sb) * .5); width:auto; height:3.3rem; transform:none; padding:.1rem .3rem; border-radius:.7rem; }
+html.phone #bot .dock button { flex:1 1 0; width:auto; min-width:0; min-height:0; padding:0; gap:0; font-size:.86rem; }
+html.phone #bot .dock .dl { display:block; }
+html.phone #bot .dock .art { --size:1.5rem; }
+html.phone #bot .mm { position:absolute; right:.3rem; bottom:calc(.25rem + var(--sb) * .5); padding:.15rem !important; }
+html.phone #bot .mm canvas { width:var(--mm); max-width:none; height:auto; aspect-ratio:1.55; }
+html.phone #ui #bot .selq { left:.3rem; right:calc(var(--mm) + .8rem); width:fit-content; max-width:calc(100% - var(--mm) - 1.1rem); transform:none; bottom:calc(3.8rem + var(--sb) * .5); padding:.15rem; overflow-x:auto; border-radius:.6rem; }
+html.phone #bot .ab { min-width:4rem; min-height:2.4rem; padding:.1rem .4rem; }
+html.phone #bot .ab b { font-size:.95rem; }
+html.phone #bot .powers { left:.3rem; right:auto; transform:none; max-width:calc(100% - var(--mm) - 1.1rem); bottom:calc(3.8rem + var(--sb) * .5); padding:.25rem; }
+html.phone #bot .pw { width:4.4rem; height:3.6rem; }
+html.phone #bot .pw .nmw { display:block; font-size:.74rem; }
+html.phone #bot .pw .k { display:none; }
+
+/* задание слева вверху, карта в центре свободна */
+html.phone #bot .task { display:flex !important; position:absolute; left:.3rem; top:auto; bottom:calc(100dvh - var(--top-h) - .3rem); transform:translateY(100%); width:14.5rem; padding:.35rem .5rem; border-radius:.6rem; }
+html.phone #bot .task[hidden] { display:none !important; }
+html.phone #bot .task .art.hut { display:none; }
+html.phone #bot .task .quest { font-size:.95rem; padding:0; text-align:left; }
+html.phone #bot .task .quest small { margin:.1rem 0 .25rem; font-size:.84rem; }
+html.phone #bot .task .btn { min-height:2.3rem; font-size:.9rem; }
+html.phone #ui:has(#fate:not([hidden]),#war:not([hidden]),#sheet:not([hidden]),#buildbar:not([hidden])) .task { visibility:hidden; }
+html.phone #feed { left:.3rem; bottom:calc(6.9rem + var(--sb) * .5); width:15rem; font-size:.8rem; }
+html.phone #feed:not(.open) .ln:nth-last-child(n+3) { display:none; }
+html.phone #ui:has(#toasts > *) #feed:not(.open) { visibility:hidden; }
+html.phone #feed.open { inset:0; width:auto; padding:.6rem; z-index:14; }
+html.phone #feed.open .lines { max-height:none; flex:1; }
+html.phone #ui #toasts { width:min(18rem,46vw); gap:.2rem; }
+html.phone #ui .toast { font-size:.86rem; padding:.1rem .1rem .1rem .6rem; }
+html.phone #ui .toast .btn.sm { min-height:2.2rem; padding:.1rem .5rem; }
+html.phone #ui .toast .ib { min-width:2.3rem; height:2.3rem; }
+
+/* окна: панель справа на всю высоту, листы на весь экран */
+html.phone #panel { left:auto; right:0; top:0; bottom:0; width:min(24rem,48vw); height:auto; max-width:none; z-index:13; border-radius:0; display:flex; }
+html.phone #panel .ph { padding:.4rem .6rem .3rem; }
+html.phone #panel .ph h2 { font-size:1.2rem; padding-right:2.8rem; }
+html.phone #panel .ph .x { right:.2rem; top:.2rem; }
+html.phone #panel .pb { padding:.3rem .6rem calc(.8rem + var(--sb)); }
+html.phone #sheet { inset:0; width:auto; max-width:none; z-index:14; border-radius:0; background:#101b29; }
+html.phone #sheet .ph { padding:.2rem .3rem .2rem .7rem; }
+html.phone #sheet .ph h2 { font-size:1.2rem; }
+html.phone #sheet .pb { padding:.4rem .7rem calc(.8rem + var(--sb)); }
+html.phone #ui #sheet .tabs button { min-height:2.5rem; }
+html.phone #war { left:0; top:0; bottom:0; width:min(24rem,50vw); z-index:13; border-radius:0; }
+html.phone #war .ph { padding:.2rem .3rem .3rem .6rem; gap:.2rem; }
+html.phone #war .ph h2 { font-size:1.2rem; }
+html.phone #war .seg button { padding:.2rem .3rem; }
+html.phone #ui .pop { max-height:calc(100dvh - 1rem); max-width:min(26rem,70vw); padding:.6rem .7rem; }
+html.phone .alist { max-height:46vh; }
+html.phone #fate { left:.3rem; top:calc(var(--top-h) + .3rem); width:min(21rem,48vw); max-height:calc(100dvh - var(--top-h) - .6rem); padding:.5rem .7rem; gap:.3rem; }
+html.phone #fate h2 { font-size:1.15rem; }
+html.phone #fate p { margin:0; }
+html.phone #fate .tc { min-height:2.7rem; }
+html.phone #fate .tc b { font-size:.95rem; }
+
+/* стройка: ряд карточек, во время выбора места — короткая полоса */
+html.phone #buildbar { left:.3rem; right:.3rem; bottom:.25rem; transform:none; width:auto; max-height:none; overflow:visible; grid-template-columns:minmax(0,1fr) 12rem; gap:.2rem .5rem; padding:.15rem .4rem .35rem; z-index:12; }
+html.phone .btabs { flex-wrap:nowrap; }
+html.phone .btabs button[role=tab] { padding:.4rem .7rem; font-size:1rem; min-height:2.6rem; }
+html.phone .bcards.scroll { overflow-x:auto; grid-auto-columns:10.5rem; align-content:stretch; scrollbar-width:none; }
+html.phone .bcard .ben { font-size:.84rem; }
+html.phone .bside { max-height:8.5rem; overflow:auto; }
+html.phone .bq { max-height:none; }
+html.phone #buildbar.placing { left:50%; right:auto; transform:translateX(-50%); display:block; width:max-content; max-width:calc(100% - .6rem); }
+html.phone #buildbar.placing :is(.btabs,.bcards,.bq,.qt) { display:none; }
+html.phone #buildbar.placing .bside { max-height:none; }
+html.phone #buildbar.placing .bmode { display:flex; align-items:center; gap:.6rem; background:none; border:0; padding:.1rem; }
+html.phone #buildbar.placing .drop { display:inline-flex; }
+html.phone #ui:has(#buildbar:not([hidden])) :is(.dock,.mm) { visibility:hidden; }
+html.phone #ui:has(#buildbar:not([hidden])) #feed { display:none; }
+html.phone .mode { top:calc(var(--top-h) + .4rem); bottom:auto; min-height:2.6rem; }
+html.phone #plate { z-index:16; max-width:min(24rem,80vw); padding:.35rem; }
+
+/* меню и лобби */
+html.phone .lobby { padding:.5rem calc(.5rem + var(--sr)) .5rem calc(.5rem + var(--sl)); }
+html.phone .lobby .card { width:min(56rem,100%); margin:0 auto; padding:.8rem 1.1rem; justify-self:center; }
+html.phone .lobby .title { font-size:2rem; margin:.1rem 0; }
+html.phone .lobby .lead { margin:0 0 .4rem; max-width:none; }
+html.phone .lobby .acts { grid-template-columns:1fr 1fr; gap:.4rem; }
+html.phone .lobby .acts > :is(details,.field,.range,.link) { grid-column:1 / -1; }
+html.phone .veil { padding:.5rem; }
+html.phone .veil .card { width:min(48rem,100%); padding:.7rem 1rem; }
+html.phone .veil .card h2 { font-size:1.4rem; margin:0; }
+html.phone .veil .menu { grid-template-columns:1fr 1fr; align-items:center; }
+html.phone .veil .menu > :is(details,.range,.link) { grid-column:1 / -1; }
+html.phone .veil .menu .acts2 { margin:0; }
+html.phone .veil .acts2 .btn { min-height:2.8rem; }
+html.phone .chron { max-height:52vh; object-fit:contain; }
+html.phone #panel.mini { top:calc(var(--top-h) + .3rem); right:.3rem; bottom:auto; width:15.5rem; border-radius:.65rem; }
+html.phone #panel.mini .ph { border:0; padding-bottom:0; }
+html.phone #panel.mini .ph h2 { font-size:1.1rem; }
+html.phone #panel.mini .pb { padding:.2rem .5rem .5rem; }
+html.phone #panel.mini .stance { display:grid; grid-template-columns:repeat(5,1fr); gap:.2rem; margin:.2rem 0; }
+html.phone #panel.mini .stance .btn { min-height:2.6rem; padding:.1rem; min-width:0; }
+html.phone #panel.mini .stance .btn span { display:none; }
+html.phone #panel.mini .row { flex-wrap:nowrap; }
+html.phone #panel.mini .row .btn { flex:1; }
+html.phone #ui:has(#panel.mini) .mm { visibility:visible; }
+html.phone #bot .task { position:absolute; }
+html.phone #ui #bot .task .tx { min-width:2.4rem; height:2.2rem; right:0; top:0; }
+html.phone #ui:has(#toasts > :nth-child(1)) #bot .task .btn { min-height:2.1rem; }
+html.phone .veil .menu > span.why { grid-column:1; text-align:right; }
+html.phone .veil .menu > .seg { grid-column:2; }
+html.phone .banner { flex-wrap:wrap; }

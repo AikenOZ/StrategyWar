@@ -6,6 +6,9 @@ import { createGameUI } from './ui/game.js';
 import { musicTrack } from './ui/music.js';
 import { preview } from './ui/preview.js';
 import { SIZES } from './sim/worldgen.js';
+import { initDevice } from './ui/device.js';
+
+initDevice();
 
 const canvas = document.querySelector('#map'), front = document.querySelector('#front'), root = document.querySelector('#ui');
 const uid = getUid(), me = c => ({ uid, name: c.name.trim().slice(0, 24) || 'Правитель' });

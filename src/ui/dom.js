@@ -32,10 +32,10 @@ if (typeof addEventListener === 'function') {
 export function patch(node, html) {
   if (!node || node._h === html) return false;
   if (pressed?.target?.isConnected && node.contains(pressed.target)) return false;
-  const sc = [...node.querySelectorAll('.scroll')].map(x => x.scrollTop), top = node.scrollTop;
+  const left = node.scrollLeft, sc = [...node.querySelectorAll('.scroll')].map(x => [x.scrollTop, x.scrollLeft]), top = node.scrollTop;
   const f = document.activeElement && node.contains(document.activeElement) ? document.activeElement.getAttribute('data-f') : null;
-  node.innerHTML = html; node._h = html; node.scrollTop = top;
-  node.querySelectorAll('.scroll').forEach((x, i) => { if (sc[i]) x.scrollTop = sc[i]; });
+  node.innerHTML = html; node._h = html; node.scrollTop = top; node.scrollLeft = left;
+  node.querySelectorAll('.scroll').forEach((x, i) => { if (sc[i]) [x.scrollTop, x.scrollLeft] = sc[i]; });
   if (f) node.querySelector(`[data-f="${CSS.escape(f)}"]`)?.focus();
   return true;
 }

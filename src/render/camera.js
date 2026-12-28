@@ -23,13 +23,19 @@ export function makeCam(w, canvas) {
   };
   const api = {
     camera: cam, maxD, minD,
-    focus(p, dist, animate = true) {
-      const pr = w.prov[p]; if (!pr) return; goal.x = pr.x; goal.z = pr.z; if (dist) goal.d = dist; clampGoal();
+    focus(p, dist, animate = true, dx = 0) {
+      const pr = w.prov[p]; if (!pr) return; goal.x = pr.x; goal.z = pr.z; if (dist) goal.d = dist; if (dx) { const k = dx * .728 * goal.d / Math.max(1, canvas.clientHeight); goal.x += k * Math.cos(goal.yaw); goal.z += k * Math.sin(goal.yaw); } clampGoal();
       if (!animate) Object.assign(st, goal); anim = animate ? 1 : 0;
     },
     pan(dx, dz) { // в экранных осях (dx вправо, dz вниз), масштаб по дистанции
       const k = goal.d * 0.0016, c = Math.cos(st.yaw), s = Math.sin(st.yaw);
       goal.x += (dx * c - dz * s) * k; goal.z += (dx * s + dz * c) * k; clampGoal(); Object.assign(st, { x: goal.x, z: goal.z });
+    },
+    /** Точка земли под пальцем едет вместе с пальцем. */
+    grab(x0, y0, x1, y1) {
+      const a = ground(x0, y0)?.clone(), b = ground(x1, y1), m = st.d * .25;
+      if (!a || !b || Math.hypot(a.x - b.x, a.z - b.z) > m) return api.pan(x0 - x1, y0 - y1);
+      goal.x += a.x - b.x; goal.z += a.z - b.z; clampGoal(); st.x = goal.x; st.z = goal.z;
     },
     zoomAt(cx, cy, f) {
       const g = ground(cx, cy); const before = g ? g.clone() : null; goal.d *= f; clampGoal();

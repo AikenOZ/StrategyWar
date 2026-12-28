@@ -10,6 +10,7 @@ import { el, esc, patch, delegate } from './dom.js';
 import { cost, lackTxt, out, secs, BI } from './fmt.js';
 import { icon } from './icons.js';
 import { queueName } from './widgets.js';
+import { isPhone, tt } from './device.js';
 
 export const BGROUPS = Object.fromEntries(Object.entries({
   'Еда': ['farm', 'fish', 'hunt', 'mill', 'bakery', 'granary'],
@@ -32,7 +33,7 @@ export function createBuild(G) {
   const box = el('section#buildbar.plate', { hidden: true, 'aria-label': 'Стройка' });
   const tabs = el('div.btabs', { role: 'tablist' }), cards = el('div.bcards.scroll'), side = el('div.bside');
   box.append(tabs, cards, side); G.root.append(box);
-  let group = 'Еда', touchPend = null, page = 0, pageSize = 1;
+  let group = 'Еда', page = 0, pageSize = 1;
 
   const own = p => p >= 0 && G.st.prov[p]?.o === G.pid && G.st.prov[p].lv > 0;
   function cardHtml(k) {
@@ -45,17 +46,18 @@ export function createBuild(G) {
   function queueHtml() {
     const st = G.st, q = [];
     st.prov.forEach((v, p) => { if (v.o === G.pid) v.q.forEach((j, i) => q.push({ p, j, i })); });
-    if (!q.length) return G.mode?.build ? '' : '<p class="why">Очередь пуста. Выбери здание и щёлкни клетку своей земли.</p>';
+    if (!q.length) return G.mode?.build ? '' : '<p class="why">Очередь пуста. Выбери здание и ' + tt('щёлкни клетку', 'коснись клетки') + ' своей земли.</p>';
     return `<b class="qt">${icon('time', { size: 16 })} Строится · ${q.length}</b><ul class="bq scroll">` + q.map(({ p, j, i }) => `<li><span class="g"><b>${esc(queueName(j))}</b><small>${esc(provName(G.world, p))} · ${i ? 'ждёт' : secs(j.t)}</small></span>
       ${i ? '' : `<span class="bar"><i style="width:${Math.round((1 - j.t / j.T) * 100)}%"></i></span>`}
       <button class="ib" data-a="cancel" data-p="${p}" data-i="${i}" title="Отменить, вернуть 80% цены" aria-label="Отменить">${icon('close', { size: 14 })}</button></li>`).join('') + '</ul>';
   }
   function render() {
     if (box.hidden) return;
+    box.classList.toggle('placing', !!G.mode?.build);
     const pl = G.me;
     const list = BGROUPS[group].filter(k => (D.BLD[k].era || 1) <= pl.era + 1);
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const capacity = Math.max(1, Math.floor((cards.clientWidth / rem + .4) / 9.5));
+    const capacity = isPhone() ? 99 : Math.max(1, Math.floor((cards.clientWidth / rem + .4) / 9.5));
     if (capacity !== pageSize) page = Math.floor(page * pageSize / capacity);
     pageSize = capacity;
     const pages = Math.ceil(list.length / capacity);
@@ -69,11 +71,11 @@ export function createBuild(G) {
     const info = G.view.buildSites;
     patch(side, (k ? `<div class="bmode"><b>${BI[k]} ${D.BLD[k].n}</b>
       <div class="site-key"><span>◆ Бонус</span> <span>◆ Норма</span> <span>◆ Ниже</span></div>
-      <span class="why">${esc(info.reason || 'Щёлкни подсвеченную клетку. Shift — повторить.')}</span>
-      <button class="btn main sm" data-a="best">${icon('star', { size: 14 })} Поставить на лучшее место</button></div>` : '') + queueHtml());
+      <span class="why">${esc(info.reason || tt('Щёлкни подсвеченную клетку. Shift — повторить.', 'Коснись подсвеченной клетки'))}</span>
+      <button class="btn main sm" data-a="best">${icon('star', { size: 14 })} ${isPhone() ? 'Лучшее место' : 'Поставить на лучшее место'}</button><button class="btn sm drop" data-a="drop">Отмена</button></div>` : '') + queueHtml());
   }
-  function open(on = box.hidden) { box.hidden = !on; if (!on && G.mode?.build) G.setMode(null); G.dirty(); }
-  function pick(k) { if (!D.BLD[k]) return; group = groupOf(k); page = Math.floor(BGROUPS[group].indexOf(k)/pageSize); box.hidden = false; G.setMode({ build: k }); G.dirty(); }
+  function open(on = box.hidden) { if (on) G.solo('build'); box.hidden = !on; if (!on && G.mode?.build) G.setMode(null); G.dirty(); }
+  function pick(k) { if (!D.BLD[k]) return; G.solo('build'); group = groupOf(k); page = Math.floor(BGROUPS[group].indexOf(k)/pageSize); box.hidden = false; G.setMode({ build: k }); G.dirty(); }
 
   /** Клетки провинции для режима постановки. */
   function updateSites(k) {
@@ -114,7 +116,13 @@ export function createBuild(G) {
     const p = hit.p, s = hit.s;
     if (!own(p)) { G.feed.toast('Строить можно только на своей земле', { bad: true }); return true; }
     const cmd = { t: 'build', p, s, k };
-    if (e.pointerType === 'touch' && G.world.t[p*TPP+s]>1) { const key = p + ':' + s; if (touchPend !== key) { touchPend = key; G.view.buildGhost = { ...cmd, ok: G.can(cmd).ok }; G.dirty(); return true; } touchPend = null; }
+    // Пальцем легко промахнуться: сначала показываем место, ставим по кнопке.
+    if (e.pointerType === 'touch') {
+      if (!(G.world.t[p*TPP+s] > 1) && !G.can(cmd).ok) { G.send(cmd); return true; }
+      const html = hover(hit), ok = G.can(cmd).ok; G.view.buildGhost = { ...cmd, ok }; G.dirty();
+      G.input.ask(e, html, ok ? [['Поставить', () => { if (G.send(cmd)) G.setMode(null); }], ['И ещё', () => G.send(cmd)]] : []);
+      return true;
+    }
     if (G.send(cmd) && !e.shiftKey) { G.setMode(null); G.view.buildSites = G.view.buildGhost = null; }
     return true;
   }
@@ -131,6 +139,7 @@ export function createBuild(G) {
     if (a === 'close') open(false);
     if (a === 'pick') { if (G.mode?.build === d.k) G.setMode(null); else { const c = box.querySelector(`[data-k="${d.k}"] .bwhy`); if (c) { c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); } G.setMode({ build: d.k }); } G.dirty(); }
     if (a === 'best') best();
+    if (a === 'drop') G.setMode(null);
     if (a === 'cancel') G.send({ t: 'cancel', p: +d.p, i: +d.i });
   });
   return { render, open, pick, hover, click, get visible() { return !box.hidden; } };

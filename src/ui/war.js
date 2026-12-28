@@ -46,6 +46,6 @@ export function createWar(G) {
     if (a === 'f') { filter = d.k; render(); }
     if (a === 'go') { const p = +d.p; G.select({ p }); G.focus(p, 40); G.dirty(); }
   });
-  function toggle(on = box.hidden) { box.hidden = !on; if (on) { cache = null; G.openSheet(''); } else G.view.warTargets = null; G.dirty(); }
+  function toggle(on = box.hidden) { box.hidden = !on; if (on) { cache = null; G.solo('war'); G.openSheet(''); } else G.view.warTargets = null; G.dirty(); }
   return { render, toggle, targets, get open() { return !box.hidden; } };
 }

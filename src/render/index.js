@@ -238,7 +238,7 @@ export function createRenderer(canvas, world) {
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   function pick(cx, cy) {
     const r = canvas.getBoundingClientRect(); ndc.set((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, cam.camera);
-    let army = null, best = 28; const lx = cx - r.left, ly = cy - r.top, ids = labels.at(lx, ly);
+    let army = null, best = near.finger ? 38 : 28; const lx = cx - r.left, ly = cy - r.top, ids = labels.at(lx, ly);
     if (ids?.length) { const st = state; army = ids.find(id => st?.armies?.find(a => a.id === id)?.o === view.pid) ?? ids[0]; }
     else for (const it of armies.list) for (const hy of [it.y, (it.y + armies.pos.get(it.a.id)?.y) / 2]) { const s = scr(it.x, hy, it.z); const dd = Math.hypot(s.x - lx, s.y - ly); if (dd < best) { best = dd; army = it.a.id; } }
     let scout=null,ship=null;
@@ -257,11 +257,12 @@ export function createRenderer(canvas, world) {
   }
   function project(p) { const pr = w.prov[p]; if (!pr) return { x: 0, y: 0, visible: false }; return scr(pr.x, Y[p * TPP] + 0.5, pr.z); }
   function setQuality(q) { quality = q | 0; near.scale = [0.6, 0.85, 1][quality]; near.dirty = true; ren.shadowMap.enabled = quality >= 1; sun.castShadow = quality >= 1; resize(); }
-  function resize() { const r = canvas.getBoundingClientRect(), pr = Math.min([1, 1.25, 1.5][quality], window.devicePixelRatio || 1);
+  function resize() { const r = canvas.getBoundingClientRect(), pr = Math.min(Math.max([1, 1.25, 1.5][quality], Math.min(2.5, Math.sqrt([5e5, 1.1e6, 1.9e6][quality] / Math.max(1, r.width * r.height)))), window.devicePixelRatio || 1);
     viewport.set(r.width, r.height);
     ren.setPixelRatio(pr); ren.setSize(Math.max(1, r.width), Math.max(1, r.height), false); cam.camera.aspect = r.width / Math.max(1, r.height); cam.camera.updateProjectionMatrix(); }
   function stats() { const i = ren.info; return { calls: i.render.calls, tris: i.render.triangles, fps: Math.round(fps), terrainTris: ter.tris, nearTris: near.tris(), level: cam.level(), dist: Math.round(cam.state.d), geoms: i.memory.geometries }; }
   function dispose() { labels.dispose(); scene.traverse(o => { o.geometry?.dispose?.(); if (o.material) [].concat(o.material).forEach(m => m.dispose()); }); pt.tex.dispose(); pt.uni.uCover.value.dispose(); ren.dispose(); }
+  near.finger = matchMedia?.('(pointer:coarse)').matches;
   resize();
   const api = { update, frame, pick, unitPoints, armyPoints, workerAt, workerPos, cam, project, effect: e => fx.effect(e?.e === 'taken' && e.pid >= 0 ? { ...e, color: colOf(e.pid).getHex() } : e), setQuality, resize, dispose, stats, renderer: ren, scene, get state() { return state; }, get view() { return view; }, _dbg: { armies, near, ov, fx, labels } };
   globalThis.__pnR = api; // для отладки и замеров
