@@ -20,12 +20,18 @@ export function el(tag, attrs = {}, kids) {
 // Пока кнопка зажата, её узел не пересоздаём, иначе щелчок теряется.
 let pressed = null;
 if (typeof addEventListener === 'function') {
-  addEventListener('pointerdown', e => { pressed = e.target; }, true);
-  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { pressed = null; }, 0), true);
+  addEventListener('pointerdown', e => { pressed = e; }, true);
+  // К моменту click браузер уже выбрал адресата. Обновление из самого
+  // обработчика должно проходить сразу, в том числе в меню без игрового цикла.
+  for (const t of ['click','pointercancel','blur']) addEventListener(t, () => { pressed = null; }, t!=='blur');
+  addEventListener('pointerup', () => {
+    const released = pressed;
+    setTimeout(() => { if (pressed === released) pressed = null; }, 0);
+  }, true);
 }
 export function patch(node, html) {
   if (!node || node._h === html) return false;
-  if (pressed && pressed.isConnected && node.contains(pressed)) return false;
+  if (pressed?.target?.isConnected && node.contains(pressed.target)) return false;
   const sc = [...node.querySelectorAll('.scroll')].map(x => x.scrollTop), top = node.scrollTop;
   const f = document.activeElement && node.contains(document.activeElement) ? document.activeElement.getAttribute('data-f') : null;
   node.innerHTML = html; node._h = html; node.scrollTop = top;
