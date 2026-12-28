@@ -5,6 +5,37 @@ import { distance, SHIPS } from './fleet.js';
 
 export const DIG={gold:120,wood:80,food:100};
 export const FREIGHT={food:12,wood:6};
+export const revenue=(st,i,steps)=>12+Math.min(30,steps+1)+(st.relic?.owner===i?10:0);
+
+// Один обход моря для всех портов. Сетка воды постоянна, хранить достаточно
+// расстояний от последнего выбранного причала, без состояния конкретной партии.
+const lastPort=new WeakMap();
+function sailingDistances(w,tile) {
+  const cached=lastPort.get(w);
+  if(cached?.tile===tile) return cached.dist;
+  const dist=new Int32Array(w.nT).fill(-1), queue=[tile];
+  dist[tile]=0;
+  for(let i=0;i<queue.length;i++) {
+    const a=queue[i];
+    for(let d=0;d<6;d++) {
+      const b=w.tnb[6*a+d];
+      if(b>=0 && w.t[b]<=1 && dist[b]<0) { dist[b]=dist[a]+1; queue.push(b); }
+    }
+  }
+  lastPort.set(w,{tile,dist});
+  return dist;
+}
+export function destinations(w,st,i,p,tile) {
+  if(!w.ports[p]?.includes(tile) || st.prov[p].o!==i) return [];
+  const dist=sailingDistances(w,tile), options=[], bit=1<<st.players[i].team;
+  for(let q=0;q<w.nP;q++) {
+    if(q===p || !w.ports[q].length || !(st.prov[q].seen & bit) || !tradingPort(st,i,q)) continue;
+    let steps=Infinity;
+    for(const a of w.ports[q]) if(dist[a]>=0 && dist[a]<steps) steps=dist[a];
+    if(steps>0 && Number.isFinite(steps)) options.push({q,steps,gold:revenue(st,i,steps)});
+  }
+  return options.sort((a,b)=>a.steps-b.steps || a.q-b.q);
+}
 export const DIG_TIME=120;
 export function seedIslands(w,st) {
   if(!w.isles?.length) return;
@@ -77,9 +108,13 @@ function tradeTick(w,st,f) {
   }
   if(f.path.length) return;
   if(t.wait>0) { t.wait--; return; }
-  if(blockade(w,st,t.loaded?t.q:t.p,i)) { t.delay='Блокада'; return; }
+  const port=t.loaded?t.q:t.p;
+  if(blockade(w,st,port,i)) {
+    if(t.delay!=='Блокада') message(st,port,i,'Блокада · транспорт №'+f.id+' ждёт помощи');
+    t.delay='Блокада'; return;
+  }
   if(t.loaded) {
-    const income=12+Math.min(30,t.path.length)+(st.relic?.owner===i?10:0);
+    const income=revenue(st,i,t.path.length-1);
     pl.res.gold+=income;
     if(v.o!==i) st.players[v.o].res.food+=FREIGHT.food;
     v.sup=Math.min(100,(v.sup??50)+18);

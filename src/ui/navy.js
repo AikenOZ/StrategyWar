@@ -8,7 +8,7 @@ import { cost,secs } from './fmt.js';
 const status={hold:'На якоре',move:'В пути',patrol:'Патруль',attack:'Перехват',explore:'Авторазведка'};
 function row(f) {
   const d=SHIPS[f.kind];
-  return '<button class="it" data-a="vessel" data-id="'+f.id+'">'+d.n+' №'+f.id+' · '+f.hp+'/'+d.hp+' · '+(f.fire!=null?'Бой':(f.trade?'Торговый рейс':status[f.order]))+'</button>';
+  return '<button class="it" data-a="vessel" data-id="'+f.id+'">'+d.n+' №'+f.id+' · '+f.hp+'/'+d.hp+' · '+(f.fire!=null?'Бой':(f.trade?.delay || (f.trade?'Торговый рейс':status[f.order])))+'</button>';
 }
 export function dock(G,p,b) {
   let html=sec('Верфь · очередь '+(b.dock?.length||0)+'/5');

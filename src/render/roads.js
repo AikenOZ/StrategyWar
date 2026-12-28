@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { T, TPP, tx, tz, hashf } from './util.js';
 import { EDIR } from './terrain.js';
 import { wallSegs } from './walls.js';
+import { walkable } from '../sim/passes.js';
 
 export const STYLE = { path: 1, dirt: 2, paved: 3 };
 const WIDTH = [0, .075, .11, .14]; // полуширина
@@ -53,7 +54,7 @@ export class Roads {
     while (open.length) { let bi = 0; for (let i = 1; i < open.length; i++) if (dist.get(open[i]) < dist.get(open[bi])) bi = i;
       const a = open.splice(bi, 1)[0]; if (a === to) break; const d0 = dist.get(a);
       for (let i = 0; i < 6; i++) { const b = w.tnb[a * 6 + i]; if (b < 0 || !allowed.has(Math.floor(b / TPP)) || !passable(w, b)) continue;
-        if (!this.step(a, b, W)) continue;
+        if ((b!==to && !walkable(w,this.state,b)) || !this.step(a, b, W)) continue;
         const c = cost(b, a); if (!(c < 1e8)) continue; const d = d0 + c;
         if (d < (dist.get(b) ?? Infinity)) { if (!dist.has(b)) open.push(b); dist.set(b, d); prev.set(b, a); } } }
     if (!prev.has(to) && from !== to) return null;

@@ -15,6 +15,7 @@ import { FX } from './fx.js';
 import { Labels, esc } from './labels.js';
 import { Overlays } from './overlays.js';
 import { tileAt, key } from '../sim/hex.js';
+import { clearRadius } from '../sim/passes.js';
 import { provName } from '../sim/worldgen.js';
 
 const SIGN = ['●', '▲', '◆', '■', '✚', '✱', '⬟', '⬢', '✧', '☀'];
@@ -67,8 +68,8 @@ export function createRenderer(canvas, world) {
     let texDirty = false; const ac = near.at, R2 = (ac.R + 8) ** 2, btP = new Map((state?.battles || []).map(b => [b.p, (b.phase === 'siege' ? 1 : 2) + Math.round((b.fill || 0) * 4) * 3 + ((b.weak ?? -1)+1)*16])), revealed = [];
     for (let p = 0; p < w.nP; p++) {
       const v = state?.prov?.[p]; const f = !v || rev ? 2 : (v.vis & bit) ? 2 : (v.seen & bit) ? 1 : 0, o = f && v ? (v.o ?? -1) : -1;
-      const clear=+(!!f && !!(v?.lv || v?.claim?.mine?.t<=0));
-      if(dug[p]!==clear) { dug[p]=clear; ter.excavate(p,!!clear); near.dirty=true; }
+      const clear=f && v?clearRadius(state,p):0;
+      if(dug[p]!==clear) { dug[p]=clear; ter.excavate(p,clear,v); near.dirty=true; }
       const k = f * 100 + o + 1;
       if (k !== ownKey[p]) { ownKey[p] = k; fogA[p] = f; const c = o >= 0 ? colOf(o) : null;
         writeProv(pt, p, c ? [c.r * 255 | 0, c.g * 255 | 0, c.b * 255 | 0] : null, f, o >= 0); texDirty = true; ownersDirty = true;
@@ -76,7 +77,7 @@ export function createRenderer(canvas, world) {
       if (f && v && ac.lvl !== 'map') {
         const pr = w.prov[p]; if ((pr.x - ac.x) ** 2 + (pr.z - ac.z) ** 2 >= R2) continue;
         const s = sigOf(v) + districtSize(state,p)*257 + (state.players?.[o]?.cap === p ? 1e12 : 0) + (isHut(state, p) ? 2e12 : 0) + (btP.get(p) || 0) * 4e12 + (v.feast > 0 ? 7e13 : 0) + (v.alarm > 0 ? 9e13 : 0);
-        if (s !== sig[p]) { sig[p] = s; near.dirty = true; }
+        if (s !== sig[p]) { sig[p] = s; if(clear) ter.excavate(p,clear,v); near.dirty = true; }
       }
     }
     if (texDirty) pt.tex.needsUpdate = true;

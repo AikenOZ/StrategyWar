@@ -80,7 +80,7 @@ export function buildTerrain(w, Y, uni) {
       // На общем плане вместо вершин гор используем плоские гексы.
       B.hex(x, y, z, col, p, t === T.MOUNT ? B.flat : B.top);
       if (t === T.MOUNT) {
-        local.push({p,y,start:B.id.length});
+        local.push({p,s,y,start:B.id.length});
         const top = y + 0.6 + hashf(a, 3) * 0.7, px = x + j * 0.3, pz = z + (hashf(a, 4) - 0.5) * 0.3, m = 0.55, my = y + (top - y) * m;
         const rock = side.copy(tcol[T.MOUNT]).offsetHSL(0, 0, j * 0.06), snow = top > 2.3, cap = snow ? tcol[T.SNOW] : col;
         const rx = i => x + (px - x) * m + CORN[i][0] * (1 - m), rz = i => z + (pz - z) * m + CORN[i][1] * (1 - m);
@@ -126,8 +126,10 @@ export function buildTerrain(w, Y, uni) {
     }
   }
   // Шесть граней вершины, каждая состоит из четырёх и трёх вершин.
-  function excavate(p,on) {
-    for(const {pos,start,y,original} of peaks.get(p)||[]) {
+  function excavate(p,size,v) {
+    for(const {s,pos,start,y,original} of peaks.get(p)||[]) {
+      // Наружная шахта вырубает свою площадку, но не открывает проход армии.
+      const on=s<size || (size>0 && v.b.some(b=>b.s===s));
       for(let j=0;j<42;j++) pos.setY(start+j,on?y:original[j*3+1]);
       pos.needsUpdate=true;
     }

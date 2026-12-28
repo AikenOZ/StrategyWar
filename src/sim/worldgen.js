@@ -150,6 +150,19 @@ export function makeWorld(seed, sizeIdx, savedCount, islands = false, outlands =
   const land = new Uint8Array(nP); for (let p = 0; p < nP; p++) land[p] = islands ? +cand[p] : +(comp[p]===best || !!isle[p]);
   // центр провинции — поселение: ровная клетка
   for (let p = 0; p < nP; p++) if (land[p]) { const c = p * TPP; if (isWater(t[c]) || t[c] === T.MOUNT) t[c] = T.GRASS; }
+  if (ocean) {
+    // Убираем декоративные клочки суши без доступного места для высадки.
+    // Сохраняем выступы береговой линии, даже если центр их провинции лежит в море.
+    const active = new Uint8Array(coreTiles), queue = [];
+    for (let p=0; p<core.nP; p++) if (land[p]) { active[p*TPP]=1; queue.push(p*TPP); }
+    for (let i=0; i<queue.length; i++) for (let d=0; d<6; d++) {
+      const b=tnb[queue[i]*6+d];
+      if (b>=0 && b<coreTiles && !active[b] && isLand(t[b])) { active[b]=1; queue.push(b); }
+    }
+    for (let a=0; a<coreTiles; a++) if (!active[a] && isLand(t[a])) {
+      t[a]=T.WATER; h[a]=sea-.035; reachable[a]=0;
+    }
+  }
   if (outlands && !ocean) {
     // Учитываем только воды, в которые можно спустить судно с обжитой суши.
     const seaReach = new Uint8Array(nT), queue = [];
