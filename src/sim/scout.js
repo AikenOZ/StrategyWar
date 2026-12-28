@@ -3,6 +3,7 @@ import * as D from './data.js';
 import { war, can, pay, lack, stepTime, mod } from './rules.js';
 import { bfs } from './state.js';
 import { R, RESN } from './worldgen.js';
+import { tide } from './weather.js';
 import { passTiles,walkable } from './passes.js';
 import { TPP } from './hex.js';
 import { rand } from './rng.js';
@@ -112,6 +113,8 @@ export function scoutTick(world, st) {
         if (!path?.length) { st.events.push({ e: 'scout', p: x.p, pid: x.o, pr: 1, txt: x.job === 'find' ? 'Разведчик всё обошёл. Не найдено: ' + RESN[x.r].toLowerCase() : 'Разведчик исследовал все доступные земли' }); x.job = 'idle'; continue; }
         x.path = path;
       }
+      if (!passTiles(world,st,x.p,x.path[0]).length) { x.path=[]; x.job='idle'; delete x.goal; continue; }
+      x.low=tide(st).low;
       x.to = x.path.shift(); x.k = 0; x.T = stepTime(world, st, rider(x.o), x.p, x.to) * .8;
     }
     x.k += 1 / (D.TPS * x.T); if (x.k < 1) continue;

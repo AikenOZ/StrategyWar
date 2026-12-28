@@ -54,6 +54,17 @@ function skyAt(st, time, local) {
   return skies[season][slot];
 }
 
+// Два холодных года раз в десять лет. Первый начинается на 2–4 году (60–180 мин), чтобы его застала обычная партия.
+export function iceAge(st, time=st.time) {
+  if (!seasonal(st)) return false;
+  const year=Math.floor(time/YEAR), start=1+Math.floor(hash2(Math.floor(year/10),80,st.seed)*3);
+  return year%10>=start && year%10<start+2;
+}
+export function tide(st) {
+  const phase=st.time%180;
+  return { low:seasonal(st) && phase>=120, seconds:Math.ceil((phase>=120?180:120)-phase) };
+}
+
 // Широта по оси север–юг. Облачные фронты движутся на восток.
 // Влажность берём и за прошлую минуту, чтобы грязь оставалась после дождя.
 export function climate(w, st, p, time = st.time) {
@@ -66,7 +77,8 @@ export function climate(w, st, p, time = st.time) {
   const summer = Math.max(-1, Math.min(1, (1 - Math.abs(phase - 1.5))*2));
   // В тропиках слабо меняется температура, заметнее меняется влажность.
   const amplitude = Math.min(1, 1.2 - lat, .12 + 13 * Math.max(0, lat - .27));
-  const temp = Math.round(30 - 54 * lat + amplitude * 21 * summer + 4 * (noise(x/30,z/30,st.seed)-.5));
+  const freeze = iceAge(st,time);
+  const temp = Math.round(30 - (freeze ? (tropic ? 1 : 8) : 0) - 54 * lat + amplitude * 21 * summer + 4 * (noise(x/30,z/30,st.seed)-.5));
   const threshold = lat < .15 ? .41 : tropic ? .55 - summer*.21 : [.54,.66,.42,.55][season];
   const clouds = t => noise(x/23 - t/65, z/20 + t/230, st.seed + 91);
   const cloud = clouds(time), wet = cloud > threshold, heavy = cloud > threshold + .19;
@@ -75,7 +87,7 @@ export function climate(w, st, p, time = st.time) {
   const weather = snow ? (wet ? heavy ? 'Метель' : 'Снегопад' : 'Снег') :
     (rain ? heavy ? 'Ливень' : 'Дождь' : 'Ясно') + (mud ? ' · грязь' : '');
   const name = pole ? 'Вечная зима' : tropic ? (lat < .15 ? 'Круглый год тепло' : summer > 0 ? 'Влажный сезон' : 'Сухой сезон') : names[season];
-  return { zone, name, season, temp, snow, wet, rain, heavy, mud, weather };
+  return { zone, name, season, temp, freeze, storm:heavy && wet, snow, wet, rain, heavy, mud, weather };
 }
 
 export const coverage = pl => Math.min(1, (pl?.coats || 0) / Math.max(1, (pl?.pop || 0) + (pl?.sol || 0)));
@@ -101,13 +113,16 @@ export function weatherAt(st, w, p) {
 
 export function weatherYield(st, building, w, p) {
   if (!seasonal(st)) return 1;
-  return 1 + (skyAt(st, st.time, climate(w,st,p)?.season).bonus[building] || 0) / 100;
+  const c=climate(w,st,p);
+  return (1 + (skyAt(st, st.time, c?.season).bonus[building] || 0) / 100) *
+    (c?.freeze && c.snow && building==='farm' ? .75 : 1);
 }
 
 export function weatherTick(st) {
   if (st.time % INTERVAL) return;
   const forecast = weatherAt(st);
   if (!forecast) return;
+  if (iceAge(st)!==iceAge(st,st.time-1)) st.events.push({e:'weather',pr:1,txt:iceAge(st)?'Малый ледниковый период · два года холодов. Урожай на снегу −25%':'Потепление · ледниковый период закончился'});
   const start = forecast.remaining === SEASON;
   st.events.push({ e: 'weather', pr: start ? 1 : 2,
     txt: start ? 'Северное полушарие · ' + forecast.name : 'Обновился прогноз урожая по регионам' });

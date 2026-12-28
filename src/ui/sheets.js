@@ -16,18 +16,20 @@ import { RESN } from '../sim/worldgen.js';
 import { icon } from './icons.js';
 import { plural, lackTxt } from './fmt.js';
 import { settleCost } from '../sim/rules.js';
+import { createCourt } from './court.js';
+import { liege } from '../sim/vassals.js';
 
 export const RICON = ['', 'iron', 'gold', 'stone', 'u-horse', 'b-fish', 'b-hunt', 'mana'];
 
-const NAMES = { econ:'Казна', tech:'Наука', dip:'Союзы', list:'Земли', goals:'Цели', scout:'Разведка' };
-const ACTIONS = { peace:'Подписать мир', ally:'Предложить союз', unally:'Расторгнуть союз', war:'Объявить войну', trade:'Торговля', untrade:'Прекратить торговлю', gift:'Дар · '+D.DIP.gift+' ◉' };
-const PROPOSALS = { peace:'Мир', ally:'Союз', trade:'Торговля' };
+const NAMES = { econ:'Казна', tech:'Наука', dip:'Союзы', list:'Земли', goals:'Цели', scout:'Разведка', court:'Двор' };
+const ACTIONS = { peace:'Подписать мир', ally:'Предложить союз', unally:'Расторгнуть союз', war:'Объявить войну', trade:'Торговля', untrade:'Прекратить торговлю', gift:'Дар · '+D.DIP.gift+' ◉', wed:'Сватать наследника', vassal:'Потребовать присяги' };
+const PROPOSALS = { peace:'Мир', ally:'Союз', trade:'Торговля', wed:'Брак наследников', vassal:'Требует присяги. Ты станешь вассалом' };
 const jump = (p,name) => `<button class="btn sm" data-a="visit" data-p="${p}">${esc(name)}</button>`;
 
 export function createSheets(G) {
   const box = el('aside#sheet.plate',{hidden:true}), head=el('div.ph'), body=el('div.pb.scroll');
   box.append(head,body); G.root.append(box);
-  let page='', amount=50;
+  let page='', amount=50; const court=createCourt(G);
   function econ() {
     const m=G.me, portion=D.PORTIONS[m.ration], st=G.st;
     const balance=Object.values(m.flow.food || {}).reduce((a,b)=>a+b,0);
@@ -74,11 +76,11 @@ export function createSheets(G) {
     for (const pl of st.players) {
       const to=pl.id; if (to===me) continue;
       const r=relOf(st,me,to), profile=pl.kind==='ai'?profileOf(pl):null;
-      const acts=r.fixed?[]:r.st==='war'?['peace']:['gift',r.trade?'untrade':'trade',r.st==='ally'?'unally':r.signed?'ally':'peace','war'];
+      const acts=r.fixed?[]:r.st==='war'?['peace','vassal']:liege(st,pl)?.id===me||liege(st,G.me)?.id===to?['gift']:[...(G.me.kin==null&&pl.kin==null?['wed']:[]),'gift',r.trade?'untrade':'trade',r.st==='ally'?'unally':r.signed?'ally':'peace','war'];
       const value=Math.round(st.op[to][me]), offers=st.offers.filter(o=>o.from===me && o.to===to);
       html+=`<section class="court" style="--c:${esc(pl.color)}"><div class="row"><b>${ptag(st,to)}</b><span>${profile?profile.style+' · '+LVN[pl.level]:'Игрок'}</span><span class="sp"></span>
         <strong class="${r.st==='war'?'neg':r.st==='ally'?'pos':'gold'}">${!pl.alive?(pl.submittedTo!=null?'Капитуляция':'Держава пала'):r.fixed?'Ваша команда':r.signed?D.DIP.st[r.st]:'Нейтралитет'}</strong></div>
-        ${pl.alive?`<div class="why">${D.ERAS[pl.era].n} · Земель ${pl.provs} · Мощь ${pl.power} ${r.trade?'· Торговля':''}
+        ${pl.alive?`<div class="why">${D.ERAS[pl.era].n} · Земель ${pl.provs} · Мощь ${pl.power} ${r.trade?'· Торговля':''}${liege(st,pl)?' · Вассал: '+ptag(st,pl.lord):''}${pl.kin===me?' · Родня':''}
         ${r.fixed?'':' · Отношение '+(value>0?'+':'')+value}</div>
         ${profile?'<p>'+profile.desc+'</p>':''}
         <div class="row">${acts.map(act=>order(G,{t:'dip',to,act},offers.some(o=>o.act===act)?'Ждём ответ':ACTIONS[act],act==='war'?'btn sm danger':'btn sm')).join('')}
@@ -166,13 +168,16 @@ export function createSheets(G) {
         <button class="btn sm ghost" data-a="visit" data-p="${x.p}" data-site="${x.s}" data-resource="${x.r}">Показать</button>${free && x.dist<=3 ? order(G,{t:'settle',p:x.p},miningPlan(G.world,v,x.p)?'Горные работы':'Основать хутор','btn sm') : ''}</li>`; }).join('')+'</ul>' : '<p class="why">Залежей пока не нашли.</p>';
     return html;
   }
-  const pages={econ,tech,dip,list,goals,scout:scouts};
+  const pages={econ,tech,dip,list,goals,scout:scouts,court:court.html};
   function render() {
+    court.renderFate();
+    if (document.activeElement?.tagName==='SELECT' && body.contains(document.activeElement)) return;
     box.hidden=!G.sheet; if (box.hidden) {page='';return;}
     if (page!==G.sheet) {page=G.sheet;body.scrollTop=0;}
     patch(head,`<h2>${NAMES[page]}</h2><button class="ib" data-a="close" aria-label="Закрыть">×</button>`);
     patch(body,pages[page]());
   }
-  bind(G,box,(a,d)=>{if(a==='close')G.openSheet('');if(a==='qty'){amount=+d.n;G.dirty();}treatyAction(G,a,d);});
-  return {render};
+  bind(G,box,(a,d)=>{if(a==='close')G.openSheet('');if(a==='qty'){amount=+d.n;G.dirty();}court.act(a,d);treatyAction(G,a,d);});
+  body.addEventListener('change',e=>{if(e.target.dataset.f==='spyplace'){const p=+e.target.value;e.target.blur();court.place(p);}});
+  return {render,court};
 }

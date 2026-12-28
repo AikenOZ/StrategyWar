@@ -16,6 +16,7 @@ export const LEVELS = [
   { lvl: 3, period: 4, builds: 4, qmax: 2, claims: 3, react: 1, K: 1.28, army: .25, raises: 4, reach: 5, aggr: .9, moves: 10 },
 ];
 import { navy } from './navy.js';
+import { court } from './court.js';
 const PLAN = ['mil', 'eco', 'mil', 'eco', 'dip'];
 
 export function createAI(world) {
@@ -87,7 +88,7 @@ export function createAI(world) {
       if (m.urgent) { m.urgent = false; const c = ctx(st, pl.id, out); team(c); m.needSiege = c.needSiege; return; }
       if ((st.tick + k) % L.period) return;
       const c = ctx(st, pl.id, out), what = PLAN[m.step++ % PLAN.length];
-      if (what === 'mil') { navy(c); mil(c); } else if (what === 'eco') eco(c); else { dip(c); team(c); }
+      if (what === 'mil') { navy(c); mil(c); } else if (what === 'eco') eco(c); else { dip(c); team(c); court(c); }
       m.needSiege = c.needSiege;
     });
     // армии людей в режиме «Полководец»

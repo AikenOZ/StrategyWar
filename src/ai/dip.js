@@ -4,6 +4,7 @@ import { bfs } from './know.js';
 import { dest } from './mil.js';
 import { infer } from './council.js';
 import { COUNCIL } from './weights.js';
+import { reply } from './court.js';
 
 const r0 = (st, a, b) => relOf(st, a, b);
 const clamp = x => Math.max(-1, Math.min(1, x));
@@ -43,6 +44,7 @@ export function dip(c) {
   const winning = id => r0(st, pid, id).st === 'war' && (pl.power || 1) > 1.8 * (st.players[id].power || 1) && (pl.weary || 0) < 10;
   for (const offer of st.offers) {
     if (offer.to !== pid) continue;
+    if (offer.act === 'wed' || offer.act === 'vassal') { c.cmd({ t: 'answer', id: offer.id, yes: !!reply(c, offer) }); continue; }
     const s = scores.get(offer.from), r = relOf(st, pid, offer.from);
     const valid = offer.act === 'peace' ? r.st === 'war' || !r.signed
       : r.st !== 'war' && (offer.act === 'trade' ? !r.trade : r.signed && r.st !== 'ally' && allies < maxAllies);

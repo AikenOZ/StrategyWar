@@ -14,10 +14,12 @@ import { ally } from '../sim/rules.js';
 import { WALL } from '../sim/data.js';
 import { key, tileAt, TPP } from '../sim/hex.js';
 
+import { exposed } from './frontier.js';
 import { passTiles, walkable } from '../sim/passes.js';
 function dry(w,x,z,st) {
   const [q,r] = tileAt(x,z);
-  return walkable(w,st,w.tileId.get(key(q,r)));
+  const a=w.tileId.get(key(q,r));
+  return walkable(w,st,a) || exposed(st,a);
 }
 
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), SPH = new THREE.Sphere();
@@ -32,7 +34,12 @@ const moatOf = v => !!v?.forts?.moat || !!v?.b?.some(b => b.k === 'moat' && !b.o
 
 export class Armies {
   constructor(w, Y, models, scene, groundY, edges) {
-    this.w = w; this.Y = Y; this.gy = groundY; this.E = edges;
+    this.w = w; this.Y = Y; this.gy = (x,z)=>{
+      const h=groundY(x,z);
+      if(h>=0 || !this.ctx?.state) return h;
+      const [q,r]=tileAt(x,z);
+      return exposed(this.ctx.state,w.tileId.get(key(q,r))) ? 0 : h;
+    }; this.E = edges;
     this.landRoutes = new WeakMap();
     const T = troopModels(), team = teamMaterial();
     const P = this.P = {}, add = (k, geo, cap, mat = team, shadow = true) => { const p = P[k] = new Pool(geo, mat, cap, { shadow }); scene.add(p.mesh); return p; };
@@ -81,8 +88,8 @@ export class Armies {
     }
   }
   /** Точки пути отряда p→to: через ворота для своих, к внешней стороне стены для врага, через пролом после него. */
-  landRoute(p,to) {
-    const w=this.w,id=passTiles(w,this.ctx.state,p,to);
+  landRoute(p,to,low) {
+    const w=this.w,id=passTiles(w,this.ctx.state,p,to,low);
     if(this.landRoutes.has(id)) return this.landRoutes.get(id);
     const points=id.flatMap(a=>[tx(w,a),tz(w,a)]);
     this.landRoutes.set(id,points);
@@ -92,7 +99,7 @@ export class Armies {
     const w = this.w, pa = w.prov[a.p], pb = w.prov[a.to]; pts.length = 0; pts.push(pa.x, pa.z);
     const va = st.prov[a.p], vb = st.prov[a.to];
     if (va.o===vb.o || w.coast[a.p] || w.coast[a.to] || w.t.subarray(a.p*TPP,(a.p+1)*TPP).includes(7) || w.t.subarray(a.to*TPP,(a.to+1)*TPP).includes(7)) {
-      const path=this.landRoute(a.p,a.to);
+      const path=this.landRoute(a.p,a.to,a.low);
       if(path.length) {
         if(vb?.wall && vb.whp>0 && hostileTo(st,a.o,vb)) {
           for(let i=2;i<path.length;i+=2) {
@@ -404,7 +411,7 @@ export class Armies {
       if (s.to >= 0 && w.prov[s.to]) { const pb = w.prov[s.to], o = this.prev.get('s' + s.id), k = o ? o.k0 + (o.k1 - o.k0) * Math.min(1, alpha) : s.k || 0;
         x = pa.x + (pb.x - pa.x) * k; z = pa.z + (pb.z - pa.z) * k; yaw = Math.atan2(pb.x - pa.x, pb.z - pa.z); }
       if (s.to>=0) {
-        const path=this.landRoute(s.p,s.to);
+        const path=this.landRoute(s.p,s.to,s.low);
         if(path.length) [x,z]=this.along(path,s.k,[]);
       }
       if(!dry(w,x,z,state)) { x=pa.x; z=pa.z; }

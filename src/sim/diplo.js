@@ -4,6 +4,8 @@ import { relOf, ally, war, militia, count } from './rules.js';
 import { vision } from './gods.js';
 import { clashAfterSplit } from './war.js';
 import { partners } from './victory.js';
+import { wed, wedCheck } from './dynasty.js';
+import { swear, demandCheck } from './vassals.js';
 const no = err => ({ err }), ok = fn => ({ fn }), clamp = v => Math.max(-100, Math.min(100, v));
 const add = (st, a, b, v) => { st.op[a][b] = clamp(st.op[a][b] + v); };
 export function power(st, i) { let m = 5; for (const a of st.armies) if (a.o === i) for (const k of D.UK) m += a.u[k] * Math.sqrt(D.UNIT[k].atk * D.UNIT[k].def) * .2; return m + (st.players[i].pop || 0) * .08 + st.players[i].era * 4; }
@@ -15,8 +17,8 @@ export function setRel(st, a, b, s) {
 /** Война распространяется на всю команду нападающего и защитника. */
 export function declare(st, a, b) {
   const r = relOf(st, a, b), trea = r.signed && r.st !== 'war', A = st.players.filter(p => p.alive && p.team === st.players[a].team), B = st.players.filter(p => p.alive && p.team === st.players[b].team);
-  for (const x of A) for (const y of B) setRel(st, x.id, y.id, 'war'); add(st, b, a, -40); if (trea) for (const p of st.players) if (p.id !== a && p.id !== b) add(st, p.id, a, -15);
-  st.offers = st.offers.filter(o => !war(st, o.from, o.to) || o.act === 'peace' && relOf(st, o.from, o.to).since < Math.round(st.time));
+  for (const x of A) for (const y of B) setRel(st, x.id, y.id, 'war'); add(st, b, a, -40); if (st.players[a].kin === b) for (const p of st.players) if (p.id !== a) add(st, p.id, a, -15); if (trea) for (const p of st.players) if (p.id !== a && p.id !== b) add(st, p.id, a, -15);
+  st.offers = st.offers.filter(o => !war(st, o.from, o.to) || ['peace', 'vassal'].includes(o.act) && relOf(st, o.from, o.to).since < Math.round(st.time));
 }
 
 // Номер слота в лобби остаётся прежним. Выделяем отдельный бит обзора
@@ -47,24 +49,28 @@ export function betray(w,st,i,{to},pl) {
   });
 }
 function truce(st, a, b, s) { const A = st.players.filter(p => p.alive && p.team === st.players[a].team), B = st.players.filter(p => p.alive && p.team === st.players[b].team); for (const x of A) for (const y of B) setRel(st, x.id, y.id, s); }
-export const OFT = { peace: 'предлагает мир', ally: 'предлагает союз', trade: 'предлагает торговый договор' };
+export const OFT = { peace: 'предлагает мир', ally: 'предлагает союз', trade: 'предлагает торговый договор', wed: 'сватает наследников', vassal: 'требует присягнуть на верность' };
 export function dipAct(st, i, to, act) {
   const r = relOf(st, i, to), pl = st.players[i], t = st.players[to];
   if (act === 'gift') return pl.res.gold < D.DIP.gift ? no(`Нужно ${D.DIP.gift} золота, есть ${Math.floor(pl.res.gold)}`) : ok(() => { pl.res.gold -= D.DIP.gift; t.res.gold += D.DIP.gift; add(st, to, i, Math.round(14 * (1 - Math.max(0, st.op[to][i]) / 130))); });
   if (r.fixed) return no('Вы в одной команде');
+  if (['war', 'unally'].includes(act) && t.lord === i) return no('Это твой вассал. Сначала освободи его');
+  if (['war', 'unally'].includes(act) && pl.lord === to) return no('Ты дал присягу. Подними мятеж, когда народ будет готов');
   if (act === 'war') return r.st === 'war' ? no('Уже война') : st.time < st.opts.peace && !st.opts.earlyWar ? no(`Мирное время: ещё ${Math.ceil((st.opts.peace - st.time) / 60)} мин`) : ok(() => declare(st, i, to));
   if (act === 'untrade') return r.trade ? ok(() => { r.trade = false; }) : no('Договора нет');
   if (act === 'unally') return r.st === 'ally' ? ok(() => { setRel(st, i, to, 'peace'); add(st, to, i, -25); }) : no('Союза нет');
-  if (!Object.hasOwn(OFT, act)) return no('?'); if (act === 'peace' && r.st !== 'war' && r.signed) return no('Мир уже подписан'); if (act !== 'peace' && r.st === 'war') return no('Сначала мир'); if (act === 'ally' && (r.st === 'ally' || !r.signed)) return no('Сначала подпишите мир'); if (act === 'trade' && r.trade) return no('Уже торгуете');
+  if (!Object.hasOwn(OFT, act)) return no('?'); if (act === 'peace' && r.st !== 'war' && r.signed) return no('Мир уже подписан'); if (act !== 'peace' && act !== 'vassal' && r.st === 'war') return no('Сначала мир'); if (act === 'wed') { const e = wedCheck(st, i, to); if (e) return no(e); } if (act === 'vassal') { const e = demandCheck(st, i, to); if (e) return no(e); } if (act === 'ally' && (r.st === 'ally' || !r.signed)) return no('Сначала подпишите мир'); if (act === 'trade' && r.trade) return no('Уже торгуете');
   if (st.offers.some(o => o.from === i && o.to === to && o.act === act)) return no('Предложение уже отправлено');
   return ok(() => { st.offers.push({ id: st.nextId++, from: i, to, act, till: st.time + 45 }); st.events.push({ e: 'offer', pid: to, to: i, pr: 1, txt: `${pl.name} ${OFT[act]}` }); });
 }
 export function answer(st, i, id, yes) {
-  const o = st.offers.find(x => x.id === id && x.to === i); if (!o || o.till <= st.time || !st.players[o.from].alive || (o.act !== 'peace' && war(st, i, o.from))) return no('Предложение устарело');
+  const o = st.offers.find(x => x.id === id && x.to === i); if (!o || o.till <= st.time || !st.players[o.from].alive || (!['peace', 'vassal'].includes(o.act) && war(st, i, o.from))) return no('Предложение устарело');
+  if (yes && (o.act === 'wed' && wedCheck(st, o.from, i) || o.act === 'vassal' && demandCheck(st, o.from, i))) return no('Предложение устарело');
   return ok(() => { st.offers = st.offers.filter(x => x !== o); const r = relOf(st, o.from, i), me = st.players[i];
-    if (!yes) { add(st, i, o.from, -2); st.events.push({ e: 'answer', pid: o.from, to: i, pr: 1, txt: `${me.name} отказывает: ${{ peace: 'мир', ally: 'союз', trade: 'торговля' }[o.act]}` }); return; }
+    if (!yes) { add(st, i, o.from, -2); st.events.push({ e: 'answer', pid: o.from, to: i, pr: 1, txt: `${me.name} отказывает: ${{ peace: 'мир', ally: 'союз', trade: 'торговля', wed: 'брак', vassal: 'присяга' }[o.act]}` }); return; }
     st.offers = st.offers.filter(x => !(x.from === i && x.to === o.from && x.act === o.act));
-    if (o.act === 'peace') { if (r.st === 'war') truce(st, i, o.from, 'peace'); r.signed = true; add(st, i, o.from, 6); add(st, o.from, i, 6); both(st, i, o.from, 'Мир подписан', 'peace', 1); }
+    if (o.act === 'wed') wed(st, o.from, i); else if (o.act === 'vassal') swear(st, o.from, i);
+    else if (o.act === 'peace') { if (r.st === 'war') truce(st, i, o.from, 'peace'); r.signed = true; add(st, i, o.from, 6); add(st, o.from, i, 6); both(st, i, o.from, 'Мир подписан', 'peace', 1); }
     else if (o.act === 'ally') setRel(st, i, o.from, 'ally'); else { r.trade = true; both(st, i, o.from, 'Торговый договор подписан', 'trade', 1); } });
 }
 /** Раз в 5 секунд: отношения дрейфуют, мирное время кончается. */

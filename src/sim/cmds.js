@@ -34,7 +34,21 @@ const own = (h) => (w, st, i, c, pl) => { if (!mine(w, st, i, c.p)) return no('Ð
 const slot = (v, j, c) => { j.T = j.t; j.c = c; v.q.push(j); };
 const QMAX = 4;
 
+import { camp } from './frontier.js';
+import { heroOrder } from './heroes.js';
+import { heirOrder } from './dynasty.js';
+import { spyOrder } from './spies.js';
+import { vassalOrder } from './vassals.js';
+import { offerOrder } from './favor.js';
+import { fateOrder } from './fate.js';
 const C = {
+  hero: heroOrder,
+  spy: spyOrder,
+  heir: (w, st, i, c, pl) => heirOrder(st, i, c, pl),
+  vassal: (w, st, i, c, pl) => vassalOrder(st, i, c, pl),
+  offer: (w, st, i, c, pl) => offerOrder(st, i, c, pl),
+  fate: (w, st, i, c, pl) => fateOrder(st, i, c, pl),
+  camp,
   betray,
   woodcut: woodcutOrder,
   worker: own((w, st, i, c, pl, v) => workerOrder(v, c)),

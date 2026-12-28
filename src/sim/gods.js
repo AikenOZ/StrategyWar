@@ -37,7 +37,7 @@ function seaSight(w, mask, tile, bit, radius) {
 }
 export function vision(w, st) {
   const n = w.nP, a = new Uint16Array(n), see = (p, r, bit) => { a[p] |= bit; if (r > 0) for (const o of w.nb[p]) { a[o] |= bit; if (r > 1) for (const z of w.nb[o]) a[z] |= bit; } };
-  for (let p = 0; p < n; p++) { const o = st.prov[p].o; if (o >= 0) see(p, st.players[o].cap === p || st.prov[p].b.some(b => b.k === 'watchtower' && !b.off) ? 2 : 1, 1 << st.players[o].team); }
+  for (let p = 0; p < n; p++) { const o = st.prov[p].o; if (o >= 0) see(p, st.players[o].cap === p || st.prov[p].watch>st.time || st.prov[p].b.some(b => b.k === 'watchtower' && !b.off) ? 2 : 1, 1 << st.players[o].team); }
   for (const x of st.armies) if (x.o >= 0) {
     const bit=1 << st.players[x.o].team;
     if (x.sea) seaSight(w,a,seaTile(x),bit,5);

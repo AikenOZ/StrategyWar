@@ -28,7 +28,7 @@ export function makeWeather(scene, w, heights, pt) {
       cover.image.data.fill(0);
       if (st && seasonal(st)) for (let p = 0; p < w.nP; p++) {
         const c = climate(w,st,p);
-        cover.image.data[p] = c.snow ? 255 : c.mud ? 120 : c.rain ? 60 : 0;
+        cover.image.data[p] = c.temp<=-5 ? 255 : c.snow ? 215 : c.mud ? 120 : c.rain ? 60 : 0;
         if (c.wet) active.push({ p, snow: c.snow, heavy: c.heavy });
       }
       cover.needsUpdate = true;

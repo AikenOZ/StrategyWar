@@ -5,6 +5,8 @@ import { rand } from './rng.js';
 import { mod, can, pay, siteK, bestSite, used, plots, popCap, isCap, bldCost, bldTime, costK, mulCost, armyPop, ally, war, fear, fearK } from './rules.js';
 import { bfs, newArmy } from './state.js';
 import { campaignGate, isHut, progressCampaign } from './campaign.js';
+import { fishery, underIce } from './fishing.js';
+
 import { weatherYield, climate, cold, seasonal, coverage } from './weather.js';
 import { jobsOf, staff } from './workers.js';
 import { kindK, maxLv } from './realm.js';
@@ -27,7 +29,8 @@ export function outOf(world, st, p, k, s, lv, w = jobsOf(k, lv)) {
 
 function baseOutput(world, st, p, k, s, lv, w) {
   const v = st.prov[p], B = D.BLD[k], o = {}; if (!B.out) return o; const pl = v.o >= 0 ? st.players[v.o] : null;
-  const base = w * D.LVOUT[lv] * siteK(world, v, p, s, k) * (pl ? govK(world, pl, p) * (.6 + .4 * Math.min(1, v.mood / 60)) * buffK(st, pl, p, 'bless') : 1) * (v.unrest > 0 ? .4 : 1) * weatherYield(st, k, world, p) * fearK(v) * (v.alarm > 0 ? .3 : 1) * kindK(st, p, B.g, k);
+  const spot=k==='fish' && fishery(world,p*TPP+s);
+  const base = (spot && underIce(world,st,spot.tile) ? .75 : 1) * w * D.LVOUT[lv] * siteK(world, v, p, s, k) * (pl ? govK(world, pl, p) * (.6 + .4 * Math.min(1, v.mood / 60)) * buffK(st, pl, p, 'bless') : 1) * (v.unrest > 0 ? .4 : 1) * weatherYield(st, k, world, p) * fearK(v) * (v.alarm > 0 ? .3 : 1) * kindK(st, p, B.g, k);
   for (const r of D.RES) if (B.out[r]) o[r] = B.out[r] * base * (1 + (pl ? mod(pl, r) : 0)) * (r === 'food' && pl ? buffK(st, pl, p, 'rain') : 1);
   return o;
 }

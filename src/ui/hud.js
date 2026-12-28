@@ -1,5 +1,5 @@
 // Верхняя полоса (ресурсы, «что мешает», время), союзник, цели, нижняя полоса (армии, силы, мини-карта).
-import { weatherAt } from '../sim/weather.js';
+import { tide, weatherAt } from '../sim/weather.js';
 import { LIMIT } from '../sim/victory.js';
 import { sharedVictory, treatyAction } from './treaty.js';
 import { floodForecast } from '../sim/river.js';
@@ -52,7 +52,7 @@ export function createHud(G) {
     const f = weatherAt(st, G.world, G.me.cap), w = floodForecast(st);
     const peace = st.time < st.opts.peace && !st.opts.earlyWar ? '<p>Мирное время · '+secs(st.opts.peace-st.time)+'</p>' : '';
     return (f ? `<h3>${f.name} · год ${f.year}</h3><p>Столица · ${f.zone} · ${f.temp} °C · ${f.weather}</p><p class="gold">${f.effect}</p>
-      <p>Через ${secs(f.seconds)} · ${f.next}</p><p>До смены четверти года · ${secs(f.remaining)}</p><p>Осадки местные. Расход дров и пошив одежды — во вкладке «Город».</p>` : '<h3>Время партии</h3>') +
+      <p>Через ${secs(f.seconds)} · ${f.next}</p><p>До смены четверти года · ${secs(f.remaining)}</p><p>${f.freeze?'Малый ледниковый период · на снегу урожай ×0,75<br>':''}${tide(st).low?'Отлив · прибрежные проходы открыты':'Прилив · отмели затоплены'} · ${secs(tide(st).seconds)}</p><p>Осадки местные. Расход дров и пошив одежды — во вкладке «Город».</p>` : '<h3>Время партии</h3>') +
       (w ? `<p class="${w.active||w.warning?'warn':''}">${w.active?'Спад воды':'Паводок'} через ${secs(w.seconds)}</p>` : '') +
       peace + '<button data-a="sheetp" data-s="goals" class="btn sm">Цели партии</button>';
   }
@@ -77,12 +77,12 @@ export function createHud(G) {
       <button class="ib" data-a="speed" title="Скорость игры" aria-label="Скорость ×${String(st.speed).replace('.', ',')}">×${String(st.speed).replace('.', ',')}</button>
       <button class="ib" data-a="menu" title="Меню · Esc" aria-label="Меню">${icon('menu',{size:18})}</button>`);
     if (popFor==='forecast') patch(pop,forecast(st));
-    const actions = [['build','Строить','B'],['list','Земли','L'],['econ','Казна','E'],['tech','Наука','T'],['dip','Союзы','Y'],['war','Война','F'],['scout','Разведка','R'],['powers','Силы','1–8']];
+    const actions = [['build','Строить','B'],['list','Земли','L'],['econ','Казна','E'],['tech','Наука','T'],['dip','Союзы','Y'],['court','Двор','K'],['war','Война','F'],['scout','Разведка','R'],['powers','Силы','1–8']];
     patch(dock,actions.map(([id,label,key])=>{
       const on = id==='powers' ? !pw.hidden : id==='war' ? G.war.open : id==='build' ? G.build.visible : G.sheet===id;
-      const offer = id==='dip' && st.offers.some(o=>o.to===G.pid);
-      const art = id==='war' || id==='scout' || id==='build' ? '<i class="art svg">'+icon(id,{size:30})+'</i>' : '<i class="art '+(id==='powers'?'shield':id)+'"></i>';
-      return `<button data-a="${id==='powers'?'powers':id==='war'?'war':id==='build'?'build':'sheet'}" data-s="${id}" aria-pressed="${on}" title="${label} · ${key}">${art}<span>${label}</span>${offer?'<i class="dot" aria-label="есть предложение"></i>':''}</button>`;
+      const offer = id==='dip' && st.offers.some(o=>o.to===G.pid) || id==='court' && (st.heroes||[]).some(h=>h.o===G.pid && (h.held>=0 || h.loyal<25));
+      const art = id==='war' || id==='scout' || id==='build' || id==='court' ? '<i class="art svg">'+icon(id,{size:30})+'</i>' : '<i class="art '+(id==='powers'?'shield':id)+'"></i>';
+      return `<button data-a="${id==='powers'?'powers':id==='war'?'war':id==='build'?'build':'sheet'}" data-s="${id}" aria-pressed="${on}" title="${label} · ${key}" aria-label="${label}">${art}<span class="dl">${label}</span>${offer?'<i class="dot" aria-label="есть предложение"></i>':''}</button>`;
     }).join(''));
     // союзники
     const mates = st.players.filter(p => p.id !== G.pid && p.team === pl.team && p.alive);

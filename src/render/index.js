@@ -1,3 +1,4 @@
+import { makeFrontier } from './frontier.js';
 import { makeWeather } from './weather.js';
 import { districtSize } from '../sim/district.js';
 // Рендер «Пантеона»: единый гекс-мир от политической карты до улиц. Только читает world/state.
@@ -34,6 +35,7 @@ export function createRenderer(canvas, world) {
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03; scene.add(hemi, sun, sun.target);
   const pt = makeProvTex(w.nP), cam = makeCam(w, canvas), models = makeModels(), edges = provEdges(w);
   const ter = buildTerrain(w, Y, pt.uni); scene.add(ter.group);
+  const frontierFrame = makeFrontier(scene,w,Y);
   const weatherFrame = makeWeather(scene, w, Y, pt);
   const bridges = new Bridges(w, Y, scene);
   const gy = (x, z) => { const [q, r] = tileAt(x, z), a = w.tileId.get(key(q, r)); return a === undefined ? 0 : Math.max(Y[a], w.t[a] <= 1 ? -0.06 : -9); };
@@ -43,7 +45,7 @@ export function createRenderer(canvas, world) {
   let state = null, view = {}, quality = 2, time = 0, fps = 60;
   const dug=new Uint8Array(w.nP);
   const ownKey = new Int32Array(w.nP).fill(-9), sig = new Float64Array(w.nP), fogA = new Uint8Array(w.nP).fill(2);
-  let prevSh = false, viewKey = '', ownersDirty = true, colCache = [], wideB = false, frames = 0, fpsT = 0, alpha = 0;
+  let warm = false, prevSh = false, viewKey = '', ownersDirty = true, colCache = [], wideB = false, frames = 0, fpsT = 0, alpha = 0;
   const NEUTRAL = new THREE.Color(0x9a9282);
   const colOf = o => o >= 0 ? (colCache[o] || NEUTRAL) : new THREE.Color(0x6a5a50);
   const fog = p => fogA[p];
@@ -99,6 +101,7 @@ export function createRenderer(canvas, world) {
     pt.uni.uTint.value = lerp(0.16 + Math.min(1, d / 90) * 0.18, 0.82, mapK); pt.uni.uReveal.value = 0; pt.uni.uMap.value = mapK;
     scene.background.copy(SKY).lerp(MAPBG, mapK); scene.fog.color.copy(scene.background); scene.fog.near = d * 1.4; scene.fog.far = d * 3.6 + 40;
     ter.setDistance(d);
+    frontierFrame(state,fog);
     weatherFrame(state, fog, cam.state, time);
     bridges.frame(cam.state, time, view.bridgeKey, pt.uni.uFlat.value);
     for (const mesh of [ov.faint, ov.owner, ov.sel]) {
@@ -129,6 +132,8 @@ export function createRenderer(canvas, world) {
     const sc = sun.shadow.camera; if (sc.right !== S) { sc.left = -S; sc.right = S; sc.top = S; sc.bottom = -S; sc.far = 140; sc.updateProjectionMatrix(); }
     if (!sh && prevSh) ren.shadowMap.needsUpdate = true; prevSh = sh;
     ren.info.reset(); ren.render(scene, cam.camera);
+    // самый первый проход выходил белым (причина в three не выяснена), поэтому на экран отдаём второй
+    if (!warm) { warm = true; ren.shadowMap.needsUpdate = true; ren.render(scene, cam.camera); }
     if (labels.root.hidden !== !!view.cinematic) labels.root.hidden = !!view.cinematic;
     if (!view.cinematic) drawLabels(lvl, d);
     frames++; fpsT += dt; if (fpsT > 0.5) { fps = frames / fpsT; frames = 0; fpsT = 0; }
@@ -182,7 +187,7 @@ export function createRenderer(canvas, world) {
           s.x, s.y, map ? 1.05 : 1, '#C8432B', 1, 100, g.ids, { stack: true, len: 14 });
         continue; }
       const own = g.o === view.pid, fr = mine(g.o), icon = own || fr ? (ICON[g.stance] || '') : '';
-      labels.add('pn-army' + (g.o < 0 ? ' wild' : fr ? '' : ' enemy'), `${icon}<b>${signOf(g.o)}</b>${fmtN(g.n)}`, s.x + (map ? 30 : 0), s.y - (map ? 16 : 0), map ? 1.05 : 1, colorOf(g.o), 1, own ? 85 : fr ? 75 : 65, g.ids, { stack: true, len: fmtN(g.n).length + (icon ? 4 : 2) }); }
+      labels.add('pn-army' + (g.o < 0 ? ' wild' : fr ? '' : ' enemy'), `${icon}<b>${signOf(g.o)}</b>${fmtN(g.n)}${g.ids.some(id=>state.heroes?.some(h=>h.army===id))?'<i class="pn-hero" title="Во главе полководец">★</i>':''}`, s.x + (map ? 30 : 0), s.y - (map ? 16 : 0), map ? 1.05 : 1, colorOf(g.o), 1, own ? 85 : fr ? 75 : 65, g.ids, { stack: true, len: fmtN(g.n).length + (icon ? 4 : 2) }); }
     for(const {f,x,y,z} of armies.ships) {
       const s=scr(x,y*1.9,z); if(!s.visible) continue;
       labels.add('pn-army'+(mine(f.o)?'':' enemy'),(f.fire!=null?'⚔ ':f.kind==='transport'?'⚓ ':'⛵ ')+f.hp,s.x,s.y,1,colorOf(f.o),1,85,['f'+f.id],{stack:true,len:6});

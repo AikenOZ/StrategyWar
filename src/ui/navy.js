@@ -37,6 +37,9 @@ export function flotilla(G,ships) {
     html+='<button class="btn" data-a="naval" data-k="'+k+'">'+n+'</button> ';
   html+=order(G,{t:'naval',act:'hold',ids},'На якорь','btn');
   html+='<p class="why">Обзор — 8 клеток. Авторазведка ищет новые воды, патруль ходит туда и обратно.</p>';
+  if(ships.some(f=>f.storm)) html+='<p class="warn">Шторм · скорость −40%, урон 4 каждые 5 с</p>';
+  if(ships.every(f=>SHIPS[f.kind].atk)) html+=order(G,{t:'naval',act:'board',ids},ships.every(f=>f.board)?'Отменить абордаж':'Взять на абордаж','btn')+
+    '<p class="why">Сблизиться и захватить корабль с прочностью до 40%. Цена захвата — до 12 прочности. Десант взять нельзя.</p>';
   html+=routes(G,ships);
   if(ships.some(f=>f.kind==='transport' && !f.trade)) {
     html+=sec('Десант')+'<p>Брось якорь у берега и выбери отряд для посадки.</p>';

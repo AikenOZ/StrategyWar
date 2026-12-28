@@ -3,6 +3,7 @@ import { clock } from './fmt.js';
 import { sound } from './sound.js';
 import { bindMusic, musicControls } from './music.js';
 import { SIZES } from '../sim/worldgen.js';
+import { openChronicle } from './chronicle.js';
 
 export function createMenu(G) {
   const veil = el('div.veil',{hidden:true}), card = el('section.plate.card',{role:'dialog','aria-modal':'true'});
@@ -24,6 +25,7 @@ export function createMenu(G) {
       <p class="why">${SIZES[st.size].n} карта · ${clock(st.time)} · ${G.me.provs} провинций · ${G.me.tech.length} открытий</p>
       <div class="menu">${btn('back',finish?'Осмотреть карту':s.role==='solo'&&!st.paused?'Продолжить игру':'К карте','main')}
       ${finish?'':btn('pause',st.paused?'Снять паузу':s.role==='solo'?'К карте на паузе':'Пауза для всех')}
+      ${st.chron?.t.length?btn('chron','Летопись партии'):''}
       <div class="acts2">${btn('save','Сохранить')}${btn('export','Скачать файл')}</div>
       ${s.role==='solo'?'':'<div class="link"><input readonly value="'+esc(G.app.link())+'">'+btn('copy','Копировать')+'</div>'}
       ${musicControls()}
@@ -33,12 +35,13 @@ export function createMenu(G) {
       <details><summary>Управление</summary><p>Левая кнопка выбирает землю или армию, правая отдаёт приказ. Shift добавляет точку пути. Tab выбирает свободное войско.</p>
       <p>Зажми левую кнопку и обведи отряды. Shift и щелчок меняют состав. Shift + 1–9 запоминает группу, Alt + 1–9 выбирает её.</p>
       <p>WASD или перетаскивание правой кнопкой двигают карту. Колесо меняет масштаб, зажатая средняя кнопка вращает камеру. Home возвращает к столице.</p>
-      <p>T — наука, E — хозяйство, Y — дипломатия, L — земли, G — цели, 1–8 — силы, P — пауза. Пробел переносит к событию, J открывает журнал, Enter — чат. Alt и щелчок ставят метку.</p></details>
+      <p>T — наука, E — хозяйство, Y — дипломатия, K — двор, L — земли, G — цели, 1–8 — силы, P — пауза. Пробел переносит к событию, J открывает журнал, Enter — чат. Alt и щелчок ставят метку.</p></details>
       ${btn('chat','Чат и журнал')}${btn('exit','В главное меню','ghost')}</div>`);
   }
   delegate(card,'click',async (a,d)=>{
     if (a==='back') return toggle(false);
     if (a==='pause') { G.send({t:'pause',v:!G.st.paused}); return toggle(false); }
+    if (a==='chron') return openChronicle(G,card,()=>toggle(true));
     if (a==='exit') return G.exit();
     if (a==='save' || a==='export' || a==='copy') {
       toggle(false);

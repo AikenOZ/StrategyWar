@@ -208,7 +208,7 @@ export function createInput(G) {
     if (['Tab','Space','Home','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k)) e.preventDefault();
     if (e.repeat) return;
     keys.add(k);
-    const sheet = { KeyT:'tech', KeyE:'econ', KeyY:'dip', KeyL:'list', KeyG:'goals', KeyR:'scout' }[k];
+    const sheet = { KeyT:'tech', KeyE:'econ', KeyY:'dip', KeyL:'list', KeyG:'goals', KeyR:'scout', KeyK:'court' }[k];
     const stance = { KeyZ:'attack', KeyX:'defend', KeyC:'hold' }[k];
     const power = PKEYS[Number(k.match(/^Digit([1-8])$/)?.[1])-1];
     if (sheet) G.openSheet(sheet);

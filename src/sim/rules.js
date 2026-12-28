@@ -2,9 +2,12 @@ import { outsideDistrict } from './district.js';
 // Общие правила: бонусы, цены, место для зданий, сила войск. Их читают симуляция, ИИ и интерфейс.
 import { isHut, buildFactor, researchFactor } from './campaign.js';
 import * as D from './data.js';
+import { tide } from './weather.js';
 import { passTiles } from './passes.js';
 import { T, R } from './worldgen.js';
 import { crossingTime } from './river.js';
+import { fishery } from './fishing.js';
+import { heroK } from './heroes.js';
 import { TPP } from './hex.js';
 
 const MC = new WeakMap();
@@ -18,7 +21,7 @@ export function mod(pl, k) {
     for (const b of ['war', 'eco', 'bld', 'fai', 'sci']) for (const x of D.PERF[b].m) m[x] = (m[x] || 0) + (pl.perf[b] || 0) * D.PERFK.eff;
     MC.set(pl, c = { v, d: pl.domain, m });
   }
-  return c.m[k] || 0;
+  return (c.m[k] || 0) + (pl.aura?.[k] || 0);
 }
 export const can = (pl, c) => { for (const k of D.RES) if (c[k] && pl.res[k] < c[k]) return false; return true; };
 export const pay = (pl, c) => { for (const k of D.RES) if (c[k]) pl.res[k] -= c[k]; };
@@ -57,10 +60,10 @@ export function siteK(world, v, p, s, k, st) {
   if(st && outsideDistrict(st,p,s,k)) return 0;
   if (s < 1 || s >= TPP) return 0;
   const a = p * TPP + s, t = world.t[a], r = world.res[a]; if (t <= 1 || world.river[a]) return 0;
-  let forest = 0, water = 0, river = 0, fish = 0, game = 0, mana = 0, horse = 0, mount = 0; const nb = [];
+  let forest = 0, water = 0, river = 0, game = 0, mana = 0, horse = 0, mount = 0; const nb = [];
   for (let d = 0; d < 6; d++) { const b = world.tnb[a * 6 + d]; if (b < 0) continue; const y = world.t[b], q = world.res[b];
     if (y === T.FOREST) forest++; if (y <= 1) water++; if (y === T.MOUNT) mount++; if (world.river[b]) river++;
-    if (q === R.FISH) fish++; if (q === R.GAME) game++; if (q === R.MANA) mana++; if (q === R.HORSE) horse++;
+    if (q === R.GAME) game++; if (q === R.MANA) mana++; if (q === R.HORSE) horse++;
     if (b >= p * TPP && b < p * TPP + TPP) nb.push(b - p * TPP); }
   const near = x => { let n = 0; for (const c of v.b) if (c.k === x && nb.includes(c.s)) n++; return n; };
   const flat = t !== T.MOUNT, hilly = t === T.HILL || t === T.MOUNT;
@@ -70,7 +73,7 @@ export function siteK(world, v, p, s, k, st) {
     case 'moat': case 'stakes': return 0;
     case 'farm': return t === T.GRASS || t === T.STEPPE || t === T.SWAMP ? (t === T.GRASS ? 1 : .85) * (1 + (river ? .25 : 0) + near('farm') * .08) : 0;
     case 'yard': return flat && world.reachable[a] && water ? 1 : 0;
-    case 'fish': return water && flat ? .8 + fish * .4 : 0;
+    case 'fish': return flat ? (fishery(world,a)?.k ?? 0) : 0;
     case 'hunt': return t === T.FOREST ? 1 + (r === R.GAME ? .5 : 0) + game * .5 : 0;
     case 'lumber': return t === T.FOREST ? 1 + forest * .1 : 0;
     case 'quarry': return hilly || r === R.STONE ? 1 + (r === R.STONE ? .5 : 0) : 0;
@@ -130,7 +133,8 @@ export function stepTime(world, st, a, from, to) {
   let sp = 9; for (const k of D.UK) if (a.u[k] > .5) sp = Math.min(sp, D.UNIT[k].spd); if (sp === 9) sp = 1;
   const pl = a.o >= 0 ? st.players[a.o] : null, t = world.dom[to], rk_ = roadK(st, from, to);
   const ter = t === T.MOUNT ? 1.7 : t === T.SWAMP ? 1.5 : t === T.FOREST || t === T.HILL || t === T.SNOW ? 1.25 : 1;
-  return delay(climate(world, st, to), pl, rk_ > 1) * D.WAR.step * crossingTime(world, st, from, to, pl && mod(pl, 'river')) * (rk_ > 1 ? 1 : ter) / (sp * rk_ * (rk_ > 1 && pl ? 1 + mod(pl, 'road') : 1) * (1 + (pl ? mod(pl, 'speed') : 0)));
+  const shortcut=tide(st).low && passTiles(world,st,from,to,true).some(a=>world.t[a]===T.WATER);
+  return (shortcut ? .75 : 1) * delay(climate(world, st, to), pl, rk_ > 1) * D.WAR.step * crossingTime(world, st, from, to, pl && mod(pl, 'river')) * (rk_ > 1 ? 1 : ter) / (sp * rk_ * (rk_ > 1 && pl ? 1 + mod(pl, 'road') : 1) * (1 + (pl ? mod(pl, 'speed') : 0) + heroK(st, a, 'speed')));
 }
 /** Кратчайший путь армии; чужие мирные земли закрыты. */
 export function findPath(world, st, a, to, known = true) {

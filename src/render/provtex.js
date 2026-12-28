@@ -31,7 +31,12 @@ float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float nz(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   return mix(mix(hh(i), hh(i+vec2(1,0)), f.x), mix(hh(i+vec2(0,1)), hh(i+vec2(1,1)), f.x), f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-${water ? `{ float w1 = nz(vWp.xz*0.9 + vec2(uTime*0.35, uTime*0.2)), w2 = nz(vWp.xz*2.3 - vec2(uTime*0.25, -uTime*0.3));
+${water ? `if(vCover>.95) {
+  float frost=nz(vWp.xz*4.0);
+  float crack=1.0-smoothstep(.0,.032,abs(nz(vWp.xz*1.6)-.5));
+  diffuseColor.rgb=mix(vec3(.30,.60,.77),vec3(.76,.93,1.),.3+.38*frost+.28*crack);
+  diffuseColor.a=1.;
+} else { float w1 = nz(vWp.xz*0.9 + vec2(uTime*0.35, uTime*0.2)), w2 = nz(vWp.xz*2.3 - vec2(uTime*0.25, -uTime*0.3));
   float sp = smoothstep(0.78, 0.95, w1*0.6 + w2*0.5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85,0.95,1.0), sp*0.45) * (0.92 + 0.12*w1); }` : ''}
 ${water ? '' : `if (vCover > .8) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.79,.88,.97), .68);
 else if (vCover > .1) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.16,.095,.044), vCover);`}

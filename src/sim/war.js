@@ -16,19 +16,28 @@ export const teamOf = (st, o) => o < 0 ? -1 : st.players[o].team;
 const plOf = (st, o) => o < 0 ? null : st.players[o];
 
 /** Движение — каждый тик. */
+import { trail, hazard } from './frontier.js';
+import { tide } from './weather.js';
+import { heroK, heroMerge } from './heroes.js';
 import { passTiles } from './passes.js';
 export function moveTick(world, st) {
   for (const a of st.armies.slice()) {
     if (a.bt) continue;
+    if (a.victim!=null && a.to<0 && (!a.path.length || st.prov[a.path[0]].o>=0 && st.prov[a.path[0]].o!==a.victim)) {kill(st,a); continue;}
     if (a.to < 0) {
       if (!a.path.length) continue;
       const n = a.path.shift(), patrol = a.stance==='patrol' || a.stance==='border';
       if (!world.nb[a.p].includes(n) || !passTiles(world,st,a.p,n).length || !enterable(st,a,n) || (patrol && !a.plan && a.mode!=='attack' && st.prov[n].o!==a.o)) {
         a.path=[]; a.mode='hold'; continue;
       }
+      a.low=tide(st).low;
+      if (hazard(world,st,a,n) || count(a.u)<.6) {
+        if (count(a.u)<.6) kill(st,a);
+        continue;
+      }
       a.to=n; a.k=0; a.T=stepTime(world,st,a,a.p,n);
     }
-    a.k += 1 / (D.TPS * a.T); if (a.k < 1) continue;
+    a.k += (a.sea && a.storm ? .6 : 1) / (D.TPS * a.T); if (a.k < 1) continue;
     if (a.sea && a.to!==a.p && (a.colony ? !vacant(st,a.to,a.o) : !enterable(st,a,a.to))) {
       if(a.colony) ev(st,{e:'landing',pid:a.o,p:a.to,txt:'Берег занят · поселенцы возвращаются',pr:1});
       a.sea.reverse(); a.to=a.p; a.k=0; a.path=[]; continue;
@@ -44,11 +53,11 @@ export function moveTick(world, st) {
       }
       if(boats.length) st.fleet=st.fleet.filter(f=>f.hp>0);
       delete a.hull;
-      delete a.sea; delete a.ships; delete a.from;
+      delete a.sea; delete a.storm; delete a.ships; delete a.from;
       if (a.to===a.p) { a.to=-1; a.k=0; continue; }
       a.landed=a.to;
       ev(st,{e:'landing',pid:a.o,p:a.to,txt:'Высадка на берег',pr:1});
-    } else { a.from=a.p; delete a.landed; }
+    } else { trail(world,st,a); a.from=a.p; delete a.landed; }
     a.p = a.to; a.to = -1; a.k = 0; arrive(world, st, a);
   }
 }
@@ -85,7 +94,7 @@ function arrive(world, st, a) {
   const independent = x => x.keep || x.chase || x.stance==='patrol' || x.stance==='border';
   if (a.o >= 0 && !independent(a)) for (const x of st.armies) if (x !== a && x.o === a.o && x.p === p && x.to < 0 && !x.path.length && !x.bt && !independent(x)) { mergeInto(st, x, a); break; }
 }
-export function mergeInto(st, x, a) { const n = count(x.u), m = count(a.u), s = Math.max(.01, n + m); x.mor = (x.mor * n + a.mor * m) / s; x.xp = (x.xp * n + a.xp * m) / s; x.sup = Math.min(x.sup, a.sup); for (const k of D.UK) x.u[k] += a.u[k]; x.auto = x.auto || a.auto; kill(st, a); }
+export function mergeInto(st, x, a) { heroMerge(st, a, x); const n = count(x.u), m = count(a.u), s = Math.max(.01, n + m); x.mor = (x.mor * n + a.mor * m) / s; x.xp = (x.xp * n + a.xp * m) / s; x.sup = Math.min(x.sup, a.sup); for (const k of D.UK) x.u[k] += a.u[k]; x.auto = x.auto || a.auto; kill(st, a); }
 const kill = (st, a) => { const i = st.armies.indexOf(a); if (i >= 0) st.armies.splice(i, 1); };
 function joinBattle(st, b, a) { a.bt = b.id; if (side(st, b, a.o) === 0 && a.from !== undefined && !b.sides.includes(a.from)) b.sides.push(a.from); }
 /** 0 — нападающие, 1 — обороняющиеся. */
@@ -131,13 +140,13 @@ export function battleTick(world, st) {
     let target = 0, priority = -1;
     for (let i = 0; i < A.length; i++) {
       const a = A[i], pl = plOf(st,a.o);
-      const power = atkOf(pl, reach[i], uX) * crossingAttack(world, st, a.from, b.p, pl && mod(pl, 'river'));
+      const power = (1 + heroK(st, a, 'atk')) * atkOf(pl, reach[i], uX) * crossingAttack(world, st, a.from, b.p, pl && mod(pl, 'river'));
       if (!siege) { pa += power; continue; }
       const {slot,job} = post(world,b,a,0);
       pa += power * (job === 'sap' ? .5 : job === 'cordon' ? .25 : 1);
       const weight = (job === 'sap' ? 10000 : 0) + a.u.siege;
       if (weight > priority) { priority = weight; target = slot; }
-      const force = combat.wall * open * (1 + (pl ? mod(pl,'siege') : 0)) *
+      const force = combat.wall * open * (1 + (pl ? mod(pl,'siege') : 0) + heroK(st, a, 'siege')) *
         (job === 'sap' ? 1.35 : job === 'cordon' ? .25 : 1);
       for (const k of D.UK) hits[slot] += force * a.u[k] * (k === 'siege' ? .15 : D.UNIT[k].wall * hands);
     }
@@ -147,7 +156,7 @@ export function battleTick(world, st) {
     }
     for (const a of X) {
       const guard = siege && post(world,b,a,1).job === 'guard';
-      pd += atkOf(plOf(st, a.o), a, uA) * (guard ? .55 : 1);
+      pd += (1 + heroK(st, a, 'atk')) * atkOf(plOf(st, a.o), a, uA) * (guard ? .55 : 1);
     }
     pd += b.mil * D.WAR.garAtk * (1 + (dp ? mod(dp, 'atk') : 0)); 
     pa *= (1 + D.WAR.flank * Math.min(2, Math.max(0, b.sides.length - 1))) * fx[0] * (siege ? .05 : v.o >= 0 && b.mil > 0 ? stakesK(v) : 1); pd *= fx[1] * (siege ? .35 : 1);
@@ -167,7 +176,7 @@ export function battleTick(world, st) {
   }
 }
 const sum = l => { const u = {}; for (const k of D.UK) { u[k] = 0; for (const a of l) u[k] += a.u[k]; } return u; };
-function hurt(st, l, n, loss, pl) { if (n < .01 || loss <= 0) return; const f = Math.min(1, loss / n); for (const a of l) { for (const k of D.UK) { a.u[k] *= 1 - f; if (a.u[k] < .05) a.u[k] = 0; } const o = plOf(st, a.o); a.mor = Math.max(0, a.mor - f * .9 * (1 - (o ? mod(o, 'morale') : 0))); } }
+function hurt(st, l, n, loss, pl) { if (n < .01 || loss <= 0) return; const F = Math.min(1, loss / n); for (const a of l) { const f = F / (1 + heroK(st, a, 'def')); for (const k of D.UK) { a.u[k] *= 1 - f; if (a.u[k] < .05) a.u[k] = 0; } const o = plOf(st, a.o); a.mor = Math.max(0, a.mor - f * .9 * (1 - Math.min(.8, (o ? mod(o, 'morale') : 0) + heroK(st, a, 'morale')))); } }
 function blessed(st, b) { let a = 1, d = 1; for (const f of st.fields) if (f.k === 'bless' && f.p === b.p) { if (side(st, b, f.pid)) d = Math.max(d, 1 + .25 * f.x); else a = Math.max(a, 1 + .25 * f.x); } return [a, d]; }
 function end(st, b, won) { st.battles.splice(st.battles.indexOf(b), 1); for (const a of st.armies) if (a.bt === b.id) { a.bt = 0; if (!won && !a.path.length) a.mode = 'hold'; } if (!won) ev(st, { e: 'repelled', p: b.p, pid: st.prov[b.p].o, to: b.aid, pr: 1, txt: 'Нападение отбито' }); }
 
@@ -204,17 +213,45 @@ export function upkeepTick(world, st) {
     for (const a of st.armies) { if (a.o < 0) continue; const pl = st.players[a.o], t = pl.team; let d = near[t]; if (!d) { const src = []; for (let p = 0; p < world.nP; p++) if (st.prov[p].o >= 0 && st.players[st.prov[p].o].team === t) src.push(p); d = near[t] = bfs(world, src); } a.far = d[a.p] - D.WAR.range - mod(pl, 'supply'); } }
   for (const a of st.armies.slice()) {
     if (a.o < 0) continue;
-    if (a.far > 0) a.sup = Math.max(0, a.sup - .012 * (1 + cold(climate(world, st, a.p)) * (1 - coverage(st.players[a.o])))); else a.sup = Math.min(1, a.sup + .05);
+    const camp = st.prov[a.p].camp;
+    if (camp?.o===a.o && camp.until>st.time && a.to<0 && !a.sea) {
+      a.sup=Math.min(1,a.sup+.08);
+      if(!a.bt) a.mor=Math.min(1,a.mor+.025);
+    } else if (a.far > 0) a.sup = Math.max(0, a.sup - .012 / (1 + heroK(st, a, 'supply')) * (1 + cold(climate(world, st, a.p)) * (1 - coverage(st.players[a.o])))); else a.sup = Math.min(1, a.sup + .05);
     if (a.sup <= 0) { for (const k of D.UK) a.u[k] *= 1 - D.WAR.attr * (1 + a.far * .3); if (count(a.u) < .6) { kill(st, a); continue; } }
     if (!a.bt) a.mor = Math.min(a.sup > 0 ? 1 : .5, a.mor + .012);
   }
   // автонабор: войско растёт само до выбранной доли населения
   if (S5) for (const pl of st.players) { const k = D.DRAFTK[pl.draft]; if (!k || !pl.alive || (pl.sol || 0) >= (pl.pop || 0) * k || pl.res.gold < 60 || (pl.rate.gold || 0) < -1.5) continue;
     for (let p = 0; p < world.nP; p++) { const v = st.prov[p]; if (v.o !== pl.id || (v.tr && v.tr.length) || v.pop < 8) continue; const o = []; for (const b of v.b) if (!b.off) for (const u of D.UK) if (D.UNIT[u].at === b.k && D.UNIT[u].era <= pl.era && u !== 'siege') o.push(u); if (!o.length) continue; train(st, p, o[Math.floor(rand(st) * o.length)], 2); } }
-  // логова
-  if (st.time > 210 && st.tick % (D.TPS * 5) === 0) for (let p = 0; p < world.nP; p++) { const v = st.prov[p]; if (v.kind !== 'lair' || rand(st) > .045) continue;
-    const d = bfs(world, [p]); let b = -1; for (let q = 0; q < world.nP; q++) if (st.prov[q].o >= 0 && !(st.time < 600 && (st.players[st.prov[q].o].stage ?? 9) < 2) && d[q] > 0 && d[q] <= 4 && (b < 0 || d[q] < d[b])) b = q; if (b < 0) continue;
-    const a = newArmy(st, -1, p, { spear: Math.round(4 + st.time / 150), sword: Math.round(st.time / 240) }), path = findPath(world, st, a, b); if (!path) continue; a.path = path; a.mode = 'raid'; st.armies.push(a); ev(st, { e: 'lairraid', p, pid: st.prov[b].o, pr: 1, txt: 'Из логова вышли дикари' }); }
+  if (st.time >= Math.max(600, st.opts.peace || 0) && st.time % 15 === 0) raids(world, st);
+}
+
+export function raids(world, st) {
+  // Одна цель на державу независимо от числа логов. Старые отряды тоже учитываем.
+  const busy = new Set(st.armies.filter(a=>a.o<0).map(a=>a.victim ?? st.prov[a.path.at(-1) ?? (a.to>=0?a.to:a.p)]?.o));
+  for (let p=0; p<world.nP; p++) {
+    const v=st.prov[p];
+    if (v.kind!=='lair' || v.o>=0 || v.restUntil>st.time || rand(st)>.12) continue;
+    const d=bfs(world,[p]);
+    let b=-1;
+    for (let q=0; q<world.nP; q++) {
+      const o=st.prov[q].o;
+      if (o<0 || d[q]<1 || d[q]>4 || busy.has(o) || st.players[o].safeUntil>st.time) continue;
+      if (b<0 || d[q]<d[b]) b=q;
+    }
+    if (b<0) continue;
+    const victim=st.prov[b].o;
+    const a=newArmy(st,-1,p,{spear:Math.min(24,Math.round(4+st.time/180)),sword:Math.min(12,Math.floor(st.time/300))});
+    const path=findPath(world,st,a,b);
+    if (!path || path.length>5 || path.slice(0,-1).some(q=>st.prov[q].o>=0 || st.prov[q].gar>=1)) continue;
+    Object.assign(a,{path,mode:'raid',victim});
+    st.armies.push(a);
+    busy.add(victim);
+    st.players[victim].safeUntil=st.time+420;
+    v.restUntil=st.time+660;
+    ev(st,{e:'lairraid',p:b,pid:victim,pr:1,txt:'Дикари вышли в набег · следующая волна не раньше чем через 7 мин'});
+  }
 }
 /** Поставить бойцов в обучение (оплата сразу). Возвращает, сколько вышло. */
 export function train(st, p, u, n) {

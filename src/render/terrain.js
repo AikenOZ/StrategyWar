@@ -184,7 +184,7 @@ function buildRivers(w, Y, uni) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vFlow;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-if (vFlow.z > 0.0 && uMap < 1.0 && vProv.a > 0.25) {
+if (vCover < .95 && vFlow.z > 0.0 && uMap < 1.0 && vProv.a > 0.25) {
   float phase = vFlow.x - uTime * (.26 + .13 * vFlow.z);
   float lane = vFlow.y * (3.0 + vFlow.z);
   float tracks = nz(vec2(phase * 5.0, lane * 2.0));

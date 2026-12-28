@@ -97,6 +97,8 @@ export function createFeed(G) {
     const r = G.root.getBoundingClientRect(), side = ['#panel', '#sheet'].map(q => G.root.querySelector(q)).filter(x => x && !x.hidden);
     let right = 0, left = 0; for (const x of side) right = Math.max(right, r.right - x.getBoundingClientRect().left + 8);
     const w = G.root.querySelector('#war'); if (w && !w.hidden) left = w.getBoundingClientRect().right - r.left + 8;
+    // карточка решения стоит слева: если места справа от неё хватает, уведомления сдвигаем туда
+    const f = G.root.querySelector('#fate'); if (f && !f.hidden) { const e = f.getBoundingClientRect().right - r.left + 8; if (r.width - right - e > 300) left = Math.max(left, e); }
     toasts.style.left = left + 'px'; toasts.style.right = right + 'px';
   }
   delegate(lines, 'click', (a, d) => { if (a === 'go') { G.focus(+d.p, 45); G.select({ p: +d.p }); } });

@@ -1,5 +1,6 @@
 // Стройка одним путём: «Строить» (B) → карточка → клетка на карте. Shift — ставить ещё, Esc и ПКМ — отмена.
 // view.buildSites.tiles содержит доступные участки и коэффициенты из siteK.
+import { catchLabel } from '../sim/fishing.js';
 import * as D from '../sim/data.js';
 import { TPP } from '../sim/hex.js';
 import { siteK, busy, bestSite, bldCost, bldTime, used, plots } from '../sim/rules.js';
@@ -105,7 +106,7 @@ export function createBuild(G) {
     const m = siteK(G.world,G.st.prov[p],p,s,k, G.st);
     G.view.buildGhost = s > 0 && G.world.t[p*TPP+s]>1 ? { ...cmd, ok: !err } : null;
     const gain = !err ? out(outOf(G.world, G.st, p, k, s, 1)) : '';
-    return `<b>${D.BLD[k].n}</b> · ${esc(provName(G.world, p))}${m>0 ? '<br>Место · '+Math.round(m*100)+'%' : ''}<br>${err ? '<span class="neg">' + esc(err) + '</span>' : gain ? 'Даст ' + esc(gain) : 'Можно ставить'}`;
+    return `<b>${D.BLD[k].n}</b> · ${esc(provName(G.world, p))}${k==='fish' && m>0 ? '<br>'+catchLabel(G.world,G.st,p*TPP+s) : m>0 ? '<br>Место · '+Math.round(m*100)+'%' : ''}<br>${err ? '<span class="neg">' + esc(err) + '</span>' : gain ? 'Даст ' + esc(gain) : 'Можно ставить'}`;
   }
   /** Щелчок по карте в режиме постановки. true — щелчок обработан. */
   function click(hit, e) {

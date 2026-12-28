@@ -80,6 +80,7 @@ export function beastTick(world, st) {
     if (st.tick % 300 === 0) b.n = Math.min(B.max, b.n * (B.pred ? cold ? .97 : 1.01 : cold ? 1 : 1.08));
     if (b.k === 'bear' && cold || --b.w > 0) continue;
     let to = -1, bs = -1; for (const p of world.nb[b.p]) { if (!world.land[p]) continue; const x = st.prov[p]; let s = rand(st) + (ok(world, b.k, p) ? 1 : 0);
+      if (!B.pred && cold) s += .55 * (climate(world,st,p).temp - climate(world,st,b.p).temp);
       if (B.pred) { if (st.beasts.some(y => !BEASTS[y.k].pred && y.p === p && alive(y))) s += .8; if (x.o >= 0) s += cold ? .5 : -.6; if (x.wall) s -= .6; } else if (x.o >= 0) s -= .7; if (st.armies.some(a => a.p === p && a.to < 0)) s -= .5; if (s > bs) { bs = s; to = p; } }
     if (to >= 0) go(world, st, b, to); }
   st.beasts = st.beasts.filter(alive);

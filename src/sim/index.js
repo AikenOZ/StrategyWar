@@ -5,11 +5,14 @@ import { makeWorld } from './worldgen.js';
 import * as S from './state.js';
 import { econ } from './econ.js';
 import { bridgeTick } from './river.js';
+import { frontierTick } from './frontier.js';
 import { weatherTick } from './weather.js';
 import { fleetTick } from './fleet.js';
 import { moveTick, battleTick, upkeepTick } from './war.js';
 import { vision, goalsTick } from './gods.js';
 import { dipTick } from './diplo.js';
+import { sagaTick } from './saga.js';
+import { chronicleNotes } from './chronicle.js';
 import { ordersTick } from './orders.js';
 import { scoutTick } from './scout.js';
 import { homeTick } from './home.js';
@@ -54,7 +57,7 @@ function econ0(world, st) { for (const pl of st.players) { let n = 0; for (const
 export function step(world, st, cmds) {
   st.events = []; for (const { pid, cmd } of cmds) applyCommand(world, st, pid, cmd);
   if (st.paused || st.over) return; st.tick++; st.time = st.tick / D.TPS;
-  if (st.tick % D.TPS === 0) { weatherTick(st); bridgeTick(world, st); }
+  if (st.tick % D.TPS === 0) { weatherTick(st); bridgeTick(world, st); frontierTick(world,st); }
   fleetTick(world,st);
   moveTick(world, st); scoutTick(world, st); beastMove(world, st); cartMove(world, st);
   if (st.tick % D.TPS === 0) {
@@ -62,8 +65,9 @@ export function step(world, st, cmds) {
     econ(world, st); battleTick(world, st); upkeepTick(world, st); ordersTick(world, st); homeTick(st); realmTick(world, st); beastTick(world, st); claims(world, st);
     for (const f of st.fields) f.t--; st.fields = st.fields.filter(f => f.t > 0);
     for (const r of Object.keys(D.MARKET)) st.market[r] = Math.min(D.MARKET[r] * 4, Math.max(D.MARKET[r] * .3, st.market[r] + (D.MARKET[r] - st.market[r]) * D.ECON.drift * .25));
-    vision(world, st); if (st.tick % 25 === 0) dipTick(world, st); goalsTick(world, st);
+    vision(world, st); if (st.tick % 25 === 0) dipTick(world, st); goalsTick(world, st); sagaTick(world, st);
   }
+  chronicleNotes(st);
 }
 function claims(world, st) {
   for (let p = 0; p < world.nP; p++) {

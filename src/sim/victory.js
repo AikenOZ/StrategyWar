@@ -1,5 +1,6 @@
 import { ally, war } from './rules.js';
 import { blockader } from './voyages.js';
+import { liege } from './vassals.js';
 
 export const LIMIT=180;
 const solvent=pl=>pl.res.gold>=100 && pl.res.food>=100;
@@ -13,7 +14,7 @@ export function embargo(w,st,i,{to},pl) {
   }};
 }
 export function partners(st) {
-  const live=st.players.filter(x=>x.alive);
+  const live=st.players.filter(x=>x.alive && !liege(st,x));
   if(live.length<2 || !live.every(a=>a.kind==='human' && live.every(b=>ally(st,a.id,b.id)))) return [];
   return live.map(x=>x.id);
 }
@@ -75,8 +76,8 @@ export function goalsTick(w,st) {
     if(st.joint?.ids.join()!==ids.join()) st.joint={ids,votes:[]};
     if(!ids.every(id=>st.joint.votes.includes(id))) return;
   } else delete st.joint;
-  const live=st.players.filter(x=>x.alive);
-  if(!ids.length && (new Set(live.map(x=>x.team)).size>1 || live.length===st.players.length)) return;
+  const live=st.players.filter(x=>x.alive && !liege(st,x)); // вассалы побеждают вместе с господином
+  if(!ids.length && (new Set(live.map(x=>x.team)).size>1 || st.players.every(x=>x.alive && !liege(st,x)))) return;
   const team=live[0]?.team??-1;
   const economic=st.players.some(x=>x.submittedTo!=null && live.some(y=>y.id===x.submittedTo));
   st.over={team,how:economic?'economic':'conquest',time:Math.round(st.time)};

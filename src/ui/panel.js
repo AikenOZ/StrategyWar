@@ -2,7 +2,8 @@ import { islandPanel } from './voyages.js';
 import { districtSize } from '../sim/district.js';
 import { miningPlan } from '../sim/mining.js';
 import { isHut } from '../sim/campaign.js';
-import { crossingsAt, crossingTime, crossingAttack, bridgeCost, bridgeTime, floodForecast } from '../sim/river.js';
+import { catchLabel } from '../sim/fishing.js';
+import { frozen, crossingsAt, crossingTime, crossingAttack, bridgeCost, bridgeTime, floodForecast } from '../sim/river.js';
 import { createPortrait } from './portrait.js';
 import { sendGroup } from './groups.js';
 import { recruitment } from './recruit.js';
@@ -16,7 +17,8 @@ import { jobsOf, outOf } from '../sim/econ.js';
 import { CONVOY, convoyRoute, DEFENCE, hungerIn, TACTICS } from '../sim/siege.js';
 import { el, esc, patch } from './dom.js';
 import { cost, out, ptag, pct, num, BI, UI_, secs, lackTxt, plural } from './fmt.js';
-import { climate, cold, coverage, delay } from '../sim/weather.js';
+import { closed } from '../sim/passes.js';
+import { tide, climate, cold, coverage, delay } from '../sim/weather.js';
 import { bar, bind, order, queueName, sec } from './widgets.js';
 import { createAttack, unitIcon } from './attack.js';
 import { siegeScreen, homeGuard } from './siege.js';
@@ -74,6 +76,14 @@ function scheme(w, v, p, selected) {
   }).join('')}</svg>`;
 }
 
+import { heroOf, heroesOf, heroLine } from '../sim/heroes.js';
+/** Полководец отряда: кто ведёт или кого поставить. */
+function heroRow(G, a) {
+  const h = heroOf(G.st, a); if (h) return '<div class="row gold">★ ' + esc(h.name) + ', уровень ' + h.lv + ' · ' + heroLine(h) + '</div>';
+  if (a.o !== G.pid || a.bt) return '';
+  const free = heroesOf(G.st, G.pid).filter(x => !x.army && x.held < 0 && x.hurt <= G.st.time);
+  return '<div class="row">' + (free.map(x => order(G, { t: 'hero', act: 'assign', id: x.id, a: a.id }, '★ Поставить: ' + esc(x.name))).join('') || '<button class="btn sm ghost" data-a="sheet" data-s="court">★ Найти полководца</button>') + '</div>';
+}
 export function createPanel(G) {
   const box = el('aside#panel.plate', { hidden:true }), head = el('div.ph'), body = el('div.pb.scroll');
   const atk = createAttack(G);
@@ -100,7 +110,7 @@ export function createPanel(G) {
     if (!b) return '';
     const k = b.k, B = D.BLD[k], jobs = jobsOf(k,b.lv), up = {t:'upg',p,s};
     const gain = b.st || out(outOf(G.world,G.st,p,k,b.s,b.lv,b.w)) || B.site;
-    return `<div class="bcardx"><p class="gain">${esc(gain)}</p>
+    return `<div class="bcardx">${k==='fish'?'<p class="gold">'+catchLabel(G.world,G.st,p*TPP+b.s)+'</p>':''}<p class="gain">${esc(gain)}</p>
       ${jobs ? `<p>${icon('pop',{size:16})} Работники ${b.w} из ${jobs} <button class="btn sm ghost" data-a="staff" data-s="${s}">Назначить</button></p>` : ''}
       ${b.move > 0 ? '<p class="gold">Переезд: ещё '+secs(b.move)+'</p>' : ''}
       <div class="acts4">
@@ -131,7 +141,7 @@ export function createPanel(G) {
       const flow = e.flow * (p===e.a ? 1 : -1);
       return `<section data-cross="${e.key}">${sec('К '+esc(provName(w,to)))}
         <p>${e.ford?'Брод':'Переправа'} · ${['','слабое','среднее','сильное'][e.strength]} течение ${flow>0?'вправо':'влево'}</p>
-        <p class="why">Враг без понтонов идёт на ${time}% дольше. Атака на этот берег −${effect}%.</p>
+        ${frozen(w,st,p,to)?'<p>Ледовая переправа · без понтонов 10% риска потерять 15% отряда</p>':''}<p class="why">Враг без понтонов идёт на ${time}% дольше. Атака на этот берег −${effect}%.</p>
         ${b?.status==='ruined' && b.t ? '<p>Обломки · '+secs(b.t)+'</p>' : ''}
         ${act ? order(G,{t:'bridge',p,to,act},label+'<small>'+cost(bridgeCost(e,act),G.me)+(act==='burn'?' · сразу':' · '+secs(bridgeTime(e,act)))+'</small>','btn') :
           (b.status==='building'?'Строительство':'Ремонт')+' · '+secs(b.t)+bar(1-b.t/b.T)}
@@ -233,8 +243,9 @@ export function createPanel(G) {
     const p = a.p;
     if (a.sea) return `<div class="summary">${a.colony?'Поселенцы в море':'В море · кораблей '+a.ships}<p>${a.to===a.p?'Возвращение':'Высадка'} · ${esc(provName(G.world,a.to))} · ${secs(Math.ceil((1-a.k)*a.T))}</p>${bar(a.k)}${Math.round(count(a.u))} ${a.colony?'жителя':'бойцов'}</div>`;
     return battle(p,G.st.prov[p]) + `<div class="kv"><dt>Дух</dt><dd>${pct(a.mor)}</dd><dt>Снабжение</dt><dd>${pct(a.sup)}</dd><dt>Опыт</dt><dd>${num(a.xp)}</dd></div>
+      ${heroRow(G,a)}
       ${sec('Состав')}${D.UK.filter(u=>a.u[u]>=.5).map(u=>`<div class="row">${UI_[u]} ${D.UNIT[u].n} <span class="sp"></span>${Math.round(a.u[u])}</div>`).join('')}
-      ${a.o===G.pid ? `${sec('Режим')}${stanceRow(G,[a.id])}${sec('Приказы')}<p class="why">Правая кнопка — идти или напасть. Shift — добавить точку пути. Из боя отступай в соседнюю безопасную землю.</p>
+      ${a.o===G.pid ? `${G.st.prov[p].camp?.o===a.o ? '<p>Зимний лагерь · '+secs(G.st.prov[p].camp.until-G.st.time)+' · восстановление снабжения и духа</p>' : climate(G.world,G.st,p)?.temp<8 ? order(G,{t:'camp',a:a.id},'Зимний лагерь · 20 дерева','btn','Три минуты восстанавливает снабжение и дух стоящих здесь отрядов') : ''}${sec('Режим')}${stanceRow(G,[a.id])}${sec('Приказы')}<p class="why">Правая кнопка — идти или напасть. Shift — добавить точку пути. Из боя отступай в соседнюю безопасную землю.</p>
       <div class="row"><button class="btn sm main" data-a="march">Указать цель</button>${order(G,{t:'stop',a:a.id},'Стоп')}
       ${order(G,{t:'split',a:a.id},'Разделить')}
       ${G.world.ports[p].length && !a.bt && a.to<0 ? `${embark(G,a)}<button class="btn" data-a="sail">Нанять корабли (${vessels(a)}) · ${cost(fare(a),G.me)}</button>` : ''}
@@ -273,7 +284,11 @@ export function createPanel(G) {
     const title = G.view.group.length>1 ? 'Отряды · '+G.view.group.length : a ? (a.colony?'Поселенцы · ':'Войско · ')+ Math.round(count(a.u)) : provName(G.world,p);
     patch(head,`<button class="ib x" data-a="close" aria-label="Закрыть">${icon('close',{size:16})}</button><h2>${esc(title)}</h2>
       <div class="why">${a ? ptag(G.st,a.o) : !seen ? 'Неизведанная земля' : (isCap(G.st,p)?'Столица · ':'')+(isHut(G.st,p) ? 'Шалаш' : LANDMARKS[v.kind] || D.SETTLE[v.lv].n)+(v.lv && v.o===G.pid?' · Зона до '+districtSize(G.st,p)+' кл.':'')+' · '+ptag(G.st,v.o)}</div>
-      ${region ? `<div class="why">${region.zone} · ${region.name} · ${region.temp} °C · ${region.weather}<br>Время перехода для своих войск по бездорожью +${Math.round(100*(delay(region,G.me,false)-1))}% · по дороге +${Math.round(100*(delay(region,G.me,true)-1))}%</div>` : ''}
+      ${region ? `<div class="why">${region.freeze?'Ледниковый период · ':''}${region.zone} · ${region.name} · ${region.temp} °C · ${region.weather}
+      ${G.world.coast[p]?'<br>'+(tide(G.st).low?'Отлив · открыты отмели':'Прилив')+' · '+secs(tide(G.st).seconds):''}
+      ${G.world.nb[p].some(q=>closed(G.st,p,q))?'<br>Лавина · часть проходов закрыта':''}
+      ${v.signal>G.st.time && own?'<br>Горит сигнальный костёр':''}
+      ${v.watch>G.st.time && own?'<br>Усилен дозор':''}<br>Время перехода для своих войск по бездорожью +${Math.round(100*(delay(region,G.me,false)-1))}% · по дороге +${Math.round(100*(delay(region,G.me,true)-1))}%</div>` : ''}
       ${own && !a ? `<div class="town-stats"><span>${icon('pop',{size:16})} ${num(v.pop)} из ${popCap(G.st,p)}</span><span>${icon('mood',{size:16})} ${num(v.mood)}%</span><span>${icon('defend',{size:16})} ${Math.round(v.gar)}</span><button class="btn sm main" data-a="buildbar">${icon('build',{size:16})} Строить · B</button></div>
       <div class="tabrow">${Object.entries({town:'Город',people:'Люди',army:'Войска',...(G.world.ports[p].length?{fleet:'Флот'}:{}),...(crossingsAt(G.world,p).length ? {river:'Река'} : {})}).map(([k,n])=>`<button class="${tab===k?'on':''}" data-a="tab" data-k="${k}">${n}</button>`).join('')}</div>` : ''}`);
     if (tab!=='people' || !own || a) G.view.worker=null;

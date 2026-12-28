@@ -3,7 +3,7 @@
 import { TPP } from './hex.js';
 import { hash2 } from './rng.js';
 import { RG } from './data.js';
-import { seasonal, SEASON, YEAR, yearPhase } from './weather.js';
+import { climate, seasonal, SEASON, YEAR, yearPhase } from './weather.js';
 
 const cache = new WeakMap();
 const edgeKey = (a, b) => a < b ? a + '-' + b : b + '-' + a;
@@ -98,13 +98,17 @@ function delay(e, bridge, pontoon, high) {
   const wait = (e.ford && !high ? .15 : .45) + (high ? .4 : .15) * e.strength + (debris > 0 ? .7 : 0);
   return 1 + wait * (pontoon ? .25 : 1);
 }
+export function frozen(w,st,p,q) {
+  const e=crossing(w,p,q);
+  return !!e && st.bridges?.[e.key]?.status!=='ready' && climate(w,st,p)?.temp<=-5 && climate(w,st,q)?.temp<=-5;
+}
 /** Даже широкая река проходима. Армии могут навести временный настил. */
 export function crossingTime(w, st, p, q, pontoon = false) {
   const e = crossing(w, p, q);
-  return e ? delay(e, st.bridges?.[e.key], pontoon, flooded(st)) : 1;
+  return frozen(w,st,p,q) ? 1 : e ? delay(e, st.bridges?.[e.key], pontoon, flooded(st)) : 1;
 }
 export function crossingAttack(w, st, p, q, pontoon = false) {
-  if (pontoon) return 1;
+  if (pontoon || frozen(w,st,p,q)) return 1;
   const e = crossing(w, p, q);
   if (!e || st.bridges?.[e.key]?.status === 'ready') return 1;
   const guard = st.prov[q].gar >= 1 ? .08 : 0;
