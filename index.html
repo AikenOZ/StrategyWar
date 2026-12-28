@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Пантеон</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="description" content="Пантеон — браузерная стратегия: боги ведут свои народы. Играйте в компании до четырёх человек с четырьмя или шестью соперниками.">
+<meta name="theme-color" content="#1B2629">
+<link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./src/styles/main.css">
+<link rel="stylesheet" href="./src/styles/court.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
+</head>
+<body>
+<div id="app">
+  <div id="stage"><canvas id="map" aria-label="Карта мира"></canvas></div>
+  <div id="ui" hidden></div>
+  <div id="front"></div>
+</div>
+<noscript><p style="color:#ECE3CF;padding:2rem">Для игры нужен JavaScript.</p></noscript>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
