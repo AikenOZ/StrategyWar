@@ -1,11 +1,13 @@
 import { el, esc, patch, delegate } from './dom.js';
 import { clock } from './fmt.js';
 import { sound } from './sound.js';
+import { bindMusic, musicControls } from './music.js';
 import { SIZES } from '../sim/worldgen.js';
 
 export function createMenu(G) {
   const veil = el('div.veil',{hidden:true}), card = el('section.plate.card',{role:'dialog','aria-modal':'true'});
   veil.append(card); G.root.append(veil);
+  bindMusic(card);
   const btn = (a, label, cls='') => '<button class="btn '+cls+'" data-a="'+a+'">'+label+'</button>';
   function toggle(open = veil.hidden) {
     if (G.session.role==='solo') G.session.menuPause?.(open);
@@ -24,7 +26,8 @@ export function createMenu(G) {
       ${finish?'':btn('pause',st.paused?'Снять паузу':s.role==='solo'?'К карте на паузе':'Пауза для всех')}
       <div class="acts2">${btn('save','Сохранить')}${btn('export','Скачать файл')}</div>
       ${s.role==='solo'?'':'<div class="link"><input readonly value="'+esc(G.app.link())+'">'+btn('copy','Копировать')+'</div>'}
-      <div class="acts2">${btn('sound',sound.muted?'Включить звук':'Выключить звук')}${btn('tasks',prefs.tasks?'Скрыть задания':'Показать задания')}</div>
+      ${musicControls()}
+      <div class="acts2">${btn('sound',sound.muted?'Включить эффекты':'Выключить эффекты')}${btn('tasks',prefs.tasks?'Скрыть задания':'Показать задания')}</div>
       <span class="why">Качество графики</span>${options('quality',[[0,'Низкое'],[1,'Среднее'],[2,'Высокое']])}
       <span class="why">Масштаб интерфейса</span>${options('scale',[.8,1,1.15,1.3,1.5].map(v=>[v,Math.round(v*100)+'%']))}
       <details><summary>Управление</summary><p>Левая кнопка выбирает землю или армию, правая отдаёт приказ. Shift добавляет точку пути. Tab выбирает свободное войско.</p>

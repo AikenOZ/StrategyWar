@@ -6,6 +6,7 @@ import { botCount } from '../match.js';
 import { PROFILES } from '../ai/profiles.js';
 import { LVN } from './fmt.js';
 import { sound } from './sound.js';
+import { bindMusic, musicControls, musicTrack } from './music.js';
 
 const KEY = 'pantheon.cfg';
 const MODES = { free: 'Свободные союзы', coop: 'Все вместе', pairs: 'По парам' };
@@ -64,7 +65,7 @@ export function createLobby(front, act) {
           <button class="btn ghost" data-a="import">Загрузить из файла</button>
         </div>
         ${sv.length > 1 ? `<details><summary>Другие сохранения (${Math.min(7, sv.length - 1)})</summary><div class="saves">${sv.slice(1, 8).map(s => `<button class="btn sm" data-a="cont" data-slot="${esc(s.slot)}">${esc(s.meta?.label || s.slot)}, ${when(s.at)}</button>`).join('')}</div></details>` : ''}
-        ${settingsHtml(true)}${errHtml()}
+        ${musicControls()}${settingsHtml(true)}${errHtml()}
         <div class="link room-code"><input id="roomCode" data-f="code" maxlength="300" autocomplete="off" placeholder="Код или ссылка друга" aria-label="Код комнаты"><button class="btn sm" data-a="code">Войти</button></div>`;
     } else if (screen === 'host') {
       const s = data.session, lob = s?.lobby, friend = lob?.slots.some((x, i) => i !== s.mySlot && x.kind === 'human' && x.connected);
@@ -101,6 +102,8 @@ export function createLobby(front, act) {
     }
     root.dataset.screen = screen; patch(card, h);
   }
+  bindMusic(card);
+  musicTrack('menu');
   delegate(card, 'click', (a, d) => {
     sound.unlock(); sound.play('click');
     const name = (card.querySelector('#nm')?.value ?? cfg.name ?? '').trim().slice(0, 24); if (name !== cfg.name) { cfg.name = name; saveCfg(cfg); }

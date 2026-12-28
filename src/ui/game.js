@@ -4,6 +4,7 @@ import { check } from '../sim/index.js';
 import { bestSite, used, plots, ally, war } from '../sim/rules.js';
 import { el } from './dom.js';
 import { sound } from './sound.js';
+import { musicTrack } from './music.js';
 import { createHud } from './hud.js';
 import { createPanel } from './panel.js';
 import { createSheets } from './sheets.js';
@@ -96,5 +97,6 @@ export function createGameUI({ root, canvas, world, session, renderer: R, app })
   const onResize = () => R.resize(); addEventListener('resize', onResize);
 
   G.destroy = () => { alive = false; cancelAnimationFrame(raf); removeEventListener('resize', onResize); offs.forEach(f => f()); G.input.destroy(); G.hud.destroy(); G.panel.destroy(); root.innerHTML = ''; root.hidden = true; };
+  musicTrack('game');
   return G;
 }

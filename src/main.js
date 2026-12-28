@@ -3,6 +3,7 @@ import { matchAdapter, configure, matchSlots, BUILD } from './match.js';
 import { createRenderer } from './render/index.js';
 import { createLobby } from './ui/lobby.js';
 import { createGameUI } from './ui/game.js';
+import { musicTrack } from './ui/music.js';
 import { preview } from './ui/preview.js';
 import { SIZES } from './sim/worldgen.js';
 
@@ -26,6 +27,7 @@ function stop() {
 async function menu(err = '') {
   stop(); history.replaceState(null, '', location.pathname + location.search.replace(/([?&])room=[^&]+/, '$1').replace(/[?&]$/, ''));
   room = null; saveData = null;
+  musicTrack('menu');
   lobby.go('menu', { err });
   if (!backdrop) { try { backdrop = preview(canvas); } catch (e) { console.warn(e); } }
   const list = await saves.list().catch(() => []);
