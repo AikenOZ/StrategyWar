@@ -5,7 +5,7 @@ import { rand } from './rng.js';
 import { mod, can, pay, siteK, bestSite, used, plots, popCap, isCap, bldCost, bldTime, costK, mulCost, armyPop, ally, war, fear, fearK } from './rules.js';
 import { bfs, newArmy } from './state.js';
 import { campaignGate, isHut, progressCampaign } from './campaign.js';
-import { weatherYield } from './weather.js';
+import { weatherYield, climate, cold, seasonal, coverage } from './weather.js';
 import { jobsOf, staff } from './workers.js';
 import { kindK, maxLv } from './realm.js';
 import { forestTick, forestYield, harvestWood } from './forest.js';
@@ -27,7 +27,7 @@ export function outOf(world, st, p, k, s, lv, w = jobsOf(k, lv)) {
 
 function baseOutput(world, st, p, k, s, lv, w) {
   const v = st.prov[p], B = D.BLD[k], o = {}; if (!B.out) return o; const pl = v.o >= 0 ? st.players[v.o] : null;
-  const base = w * D.LVOUT[lv] * siteK(world, v, p, s, k) * (pl ? govK(world, pl, p) * (.6 + .4 * Math.min(1, v.mood / 60)) * buffK(st, pl, p, 'bless') : 1) * (v.unrest > 0 ? .4 : 1) * weatherYield(st, k) * fearK(v) * (v.alarm > 0 ? .3 : 1) * kindK(st, p, B.g, k);
+  const base = w * D.LVOUT[lv] * siteK(world, v, p, s, k) * (pl ? govK(world, pl, p) * (.6 + .4 * Math.min(1, v.mood / 60)) * buffK(st, pl, p, 'bless') : 1) * (v.unrest > 0 ? .4 : 1) * weatherYield(st, k, world, p) * fearK(v) * (v.alarm > 0 ? .3 : 1) * kindK(st, p, B.g, k);
   for (const r of D.RES) if (B.out[r]) o[r] = B.out[r] * base * (1 + (pl ? mod(pl, r) : 0)) * (r === 'food' && pl ? buffK(st, pl, p, 'rain') : 1);
   return o;
 }
@@ -36,9 +36,24 @@ export function econ(world, st) {
   forestTick(st);
   const NP = st.players.length, prev = st.players.map(pl => ({ ...pl.res }));
   const F = st.players.map(() => ({})), gain = (o, r, v, src) => { st.players[o].res[r] += v; const f = F[o][r] || (F[o][r] = {}); f[src] = (f[src] || 0) + v; };
-  const agg = st.players.map(() => ({ provs: 0, pop: 0, lv: 0, house: 0, grainStore: 0, diet: 0,  bld: 0, wall: 0, temple: 0, jobs: 0, mood: 0, idleW: 0, forgeIron: 0, forgeWood: 0, noWork: 0, full: 0, eat: 0, train: 0, market: 0 }));
+  const agg = st.players.map(() => ({ heat: 0, provs: 0, pop: 0, lv: 0, house: 0, grainStore: 0, diet: 0,  bld: 0, wall: 0, temple: 0, jobs: 0, mood: 0, idleW: 0, forgeIron: 0, forgeWood: 0, noWork: 0, full: 0, eat: 0, train: 0, market: 0 }));
   for (const a of st.armies) if (a.o >= 0) { const g = agg[a.o]; g.eat += armyPop(a.u); let u = 0; for (const k of D.UK) u += a.u[k] * D.UNIT[k].upk; gain(a.o, 'gold', -u, 'Жалованье войск'); }
-  for (let p = 0; p < world.nP; p++) { const v = st.prov[p]; if (v.o < 0) continue; const g = agg[v.o]; g.provs++; g.pop += v.pop; g.lv += v.lv; g.wall += v.wall ? D.WALL[v.wall].upk : 0; for (const b of v.b) { g.bld += b.lv; if (b.off) continue; if (b.k === 'storehouse') g.house += b.lv; if (b.k === 'granary') g.grainStore += b.lv; if (b.k === 'temple') g.temple += b.lv; if (b.k === 'market') g.market++; } }
+  for (let p = 0; p < world.nP; p++) { const v = st.prov[p]; if (v.o < 0) continue; const g = agg[v.o]; g.heat += cold(climate(world, st, p)) * v.pop * .012; g.provs++; g.pop += v.pop; g.lv += v.lv; g.wall += v.wall ? D.WALL[v.wall].upk : 0; for (const b of v.b) { g.bld += b.lv; if (b.off) continue; if (b.k === 'storehouse') g.house += b.lv; if (b.k === 'granary') g.grainStore += b.lv; if (b.k === 'temple') g.temple += b.lv; if (b.k === 'market') g.market++; } }
+  // Распределяем дрова поровну по потребности, независимо от порядка городов.
+  if (seasonal(st)) for (const pl of st.players) {
+    if (!pl.alive) continue;
+    const g = agg[pl.id], need = Math.ceil(g.pop + g.eat);
+    pl.heat = g.heat ? Math.min(pl.saveWood ? .5 : 1, Math.max(0, pl.res.wood) / g.heat) : 1;
+    if (g.heat) gain(pl.id, 'wood', -g.heat * pl.heat, 'Отопление');
+    const n = Math.min(5, need - (pl.coats || 0));
+    if (n > 0 && !pl.stopSewing && st.time % 20 === 0 && pl.res.gold >= 50+n && pl.res.food >= 60+n &&
+        (g.heat || st.armies.some(a => a.o === pl.id && cold(climate(world,st,a.p))) ||
+         st.prov.some((v,p) => v.o === pl.id && climate(world,st,p).season === 2))) {
+      gain(pl.id, 'gold', -n, 'Тёплая одежда');
+      gain(pl.id, 'food', -n, 'Тёплая одежда');
+      pl.coats = (pl.coats || 0) + n;
+    }
+  }
   const hungry = st.players.map((pl, o) => pl.res.food <= 0);
   for (let p = 0; p < world.nP; p++) {
     const v = st.prov[p]; if (v.o < 0) continue; const pl = st.players[v.o], g = agg[v.o], o = v.o, cap = popCap(st, p);
@@ -46,7 +61,8 @@ export function econ(world, st) {
     let fight = false; for (const b of st.battles) if (b.p === p) fight = true;
     const fr = fear(v); let tm = 0; for (const b of v.b) if (b.k === 'temple' && !b.off) tm += b.lv;
     const ration = D.PORTIONS[pl.ration ?? 1], leisure = v.b.reduce((n, b) => n + (b.k === 'inn' && !b.off ? b.service || 0 : 0), 0);
-    const target = Math.max(0, Math.min(100, 58 + (hungry[o] ? 0 : ration.mood + Math.min(12, leisure) + Math.max(0, (pl.diet || 1) - 1) * 3) + D.ECON.taxMood[pl.tax] + mod(pl, 'mood') + Math.min(18, tm * 7) + (isCap(st, p) ? 10 : 0) - (hungry[o] ? 35 : 0) - (fight ? 15 : 0) - Math.max(0, pl.provs - D.ECON.bigFrom) * .35 - Math.min(15, pl.weary || 0) - fr * D.FEAR.mood + (v.feast > 0 ? D.FEAST.mood : 0)));
+    const chill = cold(climate(world, st, p)) * (24 * (1 - (pl.heat ?? 1)) + 12 * (1 - coverage(pl)));
+    const target = Math.max(0, Math.min(100, 58 - chill + (hungry[o] ? 0 : ration.mood + Math.min(12, leisure) + Math.max(0, (pl.diet || 1) - 1) * 3) + D.ECON.taxMood[pl.tax] + mod(pl, 'mood') + Math.min(18, tm * 7) + (isCap(st, p) ? 10 : 0) - (hungry[o] ? 35 : 0) - (fight ? 15 : 0) - Math.max(0, pl.provs - D.ECON.bigFrom) * .35 - Math.min(15, pl.weary || 0) - fr * D.FEAR.mood + (v.feast > 0 ? D.FEAST.mood : 0)));
     v.mood += (target - v.mood) * .03; g.mood += v.mood * v.pop;
     if (v.unrest > 0) v.unrest--;
     if (v.mood < 18 && !v.unrest && rand(st) < .01 * (fr > 0 ? 1 - fr * D.FEAR.riot : 1)) { v.unrest = 40; st.events.push({ e: 'unrest', p, pid: o, pr: 1, txt: 'Бунт: жители недовольны' }); }

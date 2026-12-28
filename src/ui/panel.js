@@ -16,6 +16,7 @@ import { jobsOf, outOf } from '../sim/econ.js';
 import { CONVOY, convoyRoute, DEFENCE, hungerIn, TACTICS } from '../sim/siege.js';
 import { el, esc, patch } from './dom.js';
 import { cost, out, ptag, pct, num, BI, UI_, secs, lackTxt, plural } from './fmt.js';
+import { climate, cold, coverage, delay } from '../sim/weather.js';
 import { bar, bind, order, queueName, sec } from './widgets.js';
 import { createAttack, unitIcon } from './attack.js';
 import { siegeScreen, homeGuard } from './siege.js';
@@ -137,10 +138,20 @@ export function createPanel(G) {
         <button class="btn sm ghost" data-a="visit" data-p="${to}">Другой берег</button></section>`;
     }).join('') + '<p class="why">Мост ускоряет обе стороны. Для подрыва оставь гарнизон или останови войско на берегу. Обломки мешают переправе 30 секунд.</p>';
   }
+  function warmth(p, v) {
+    const pl = G.me, c = climate(G.world,G.st,p);
+    if (!c) return '';
+    const toggle = (key, label) => order(G,{t:'warmth',key,v:!pl[key]},label);
+    const heat = cold(c) * .012 * v.pop, k = pl.heat ?? 1;
+    return `<div class="why">${heat ? 'Отопление · '+(heat*k).toFixed(2)+' дерева/с · '+Math.round(k*100)+'% потребности' : 'Отопление не требуется'}
+      <br>Тёплая одежда в державе · ${pl.coats || 0} комплектов · ${Math.round(coverage(pl)*100)}%
+      <br>Нехватка тепла снижает настроение. Одежда бережёт снабжение и ускоряет походы. Осенью и в холода шьём до 5 комплектов каждые 20 с за 1 еды и 1 золота каждый. В запасе оставляем 60 еды и 50 золота.</div>
+      <div class="acts2">${toggle('saveWood',pl.saveWood?'Топить полностью':'Экономить 50% дров')}${toggle('stopSewing',pl.stopSewing?'Включить пошив':'Остановить пошив')}</div>`;
+  }
   function town(p, v) {
     const pl = G.me, next = D.SETTLE[v.lv+1], wall = D.WALL[v.wall+1];
     const imp = (t,x) => x ? order(G,{t,p},x.n + '<small>' + cost(mulCost(x.cost,costK(pl)),pl) + '</small>', 'btn') : '';
-    return `${moodBlock(p,v)}${sec('Развитие')}<div class="acts2">${imp('lvup',next)}${imp('wall',wall)}
+    return `${moodBlock(p,v)}${warmth(p,v)}${sec('Развитие')}<div class="acts2">${imp('lvup',next)}${imp('wall',wall)}
       ${!v.road ? order(G,{t:'road',p},'Проложить дорогу<small>'+ cost(D.ROAD.cost,pl)+'</small>','btn','Между двумя провинциями с дорогами войска идут в 1,6 раза быстрее') : ''}
       ${order(G,{t:'auto',p,v:!v.auto},v.auto ? 'Отключить стройку' : 'Автостройка', 'btn'+(v.auto?' on':''))}</div>
       ${v.wall?sec('Укрепления по всей стене')+['moat','stakes'].map(k=>{
@@ -258,9 +269,11 @@ export function createPanel(G) {
     if (bsel) { atk.reset(); G.view.worker = null;
       patch(head,`<button class="ib x" data-a="close" aria-label="Закрыть">${icon('close',{size:16})}</button><h2>${BI[bsel.k]} ${esc(D.BLD[bsel.k].n)}</h2><div class="why">${esc(provName(G.world,p))} · уровень ${bsel.lv} <button class="btn sm ghost" data-a="toland">К земле</button></div>`);
       return patch(body, (bsel.k==='yard'?dock(G,p,bsel):'')+build(p,v)); }
+    const region = seen && climate(G.world, G.st, p);
     const title = G.view.group.length>1 ? 'Отряды · '+G.view.group.length : a ? (a.colony?'Поселенцы · ':'Войско · ')+ Math.round(count(a.u)) : provName(G.world,p);
     patch(head,`<button class="ib x" data-a="close" aria-label="Закрыть">${icon('close',{size:16})}</button><h2>${esc(title)}</h2>
       <div class="why">${a ? ptag(G.st,a.o) : !seen ? 'Неизведанная земля' : (isCap(G.st,p)?'Столица · ':'')+(isHut(G.st,p) ? 'Шалаш' : LANDMARKS[v.kind] || D.SETTLE[v.lv].n)+(v.lv && v.o===G.pid?' · Зона до '+districtSize(G.st,p)+' кл.':'')+' · '+ptag(G.st,v.o)}</div>
+      ${region ? `<div class="why">${region.zone} · ${region.name} · ${region.temp} °C · ${region.weather}<br>Время перехода для своих войск по бездорожью +${Math.round(100*(delay(region,G.me,false)-1))}% · по дороге +${Math.round(100*(delay(region,G.me,true)-1))}%</div>` : ''}
       ${own && !a ? `<div class="town-stats"><span>${icon('pop',{size:16})} ${num(v.pop)} из ${popCap(G.st,p)}</span><span>${icon('mood',{size:16})} ${num(v.mood)}%</span><span>${icon('defend',{size:16})} ${Math.round(v.gar)}</span><button class="btn sm main" data-a="buildbar">${icon('build',{size:16})} Строить · B</button></div>
       <div class="tabrow">${Object.entries({town:'Город',people:'Люди',army:'Войска',...(G.world.ports[p].length?{fleet:'Флот'}:{}),...(crossingsAt(G.world,p).length ? {river:'Река'} : {})}).map(([k,n])=>`<button class="${tab===k?'on':''}" data-a="tab" data-k="${k}">${n}</button>`).join('')}</div>` : ''}`);
     if (tab!=='people' || !own || a) G.view.worker=null;

@@ -5,7 +5,7 @@ import { AI_COLORS, HUMAN_LIMIT, MAX_BOTS, MIN_BOTS, MAX_SLOTS, uidHash, slot } 
 import { DOMAINS } from './sim/data.js';
 import { SIZES } from './sim/worldgen.js';
 
-export const BUILD = 'pantheon-0.8.1';
+export const BUILD = 'pantheon-0.9.0';
 export const botCount = n => Number.isInteger(n) ? Math.min(MAX_BOTS, Math.max(MIN_BOTS, n)) : MIN_BOTS;
 
 function teamFor(mode, i) {

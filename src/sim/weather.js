@@ -1,4 +1,4 @@
-import { hash2 } from './rng.js';
+import { hash2, noise } from './rng.js';
 import { BLD } from './data.js';
 
 export const SEASON = 15 * 60, YEAR = 4 * SEASON;
@@ -47,28 +47,61 @@ const skies = [
 
 // Меняем местами вторую и четвёртую погоду по зерну карты. Не расходуем
 // случайные числа симуляции. Весенний ливень всегда предшествует паводку.
-function skyAt(st, time) {
-  const n = Math.floor(time / SEASON), season = (n + st.opts.season) % 4;
+function skyAt(st, time, local) {
+  const n = Math.floor(time / SEASON), season = local ?? (n + st.opts.season) % 4;
   let slot = Math.floor(time % SEASON / INTERVAL);
   if ((slot === 1 || slot === 3) && hash2(n, season, st.seed) < .5) slot = 4 - slot;
   return skies[season][slot];
 }
 
-export function weatherAt(st) {
+// Широта по оси север–юг. Облачные фронты движутся на восток.
+// Влажность берём и за прошлую минуту, чтобы грязь оставалась после дождя.
+export function climate(w, st, p, time = st.time) {
+  if (!seasonal(st) || !w?.prov[p]) return null;
+  const { x, z } = w.prov[p], lat = Math.abs(z) / w.HH;
+  const phase = (time / SEASON + st.opts.season + (z > 0 ? 2 : 0)) % 4;
+  const pole = lat >= .78, tropic = lat < .3;
+  const season = pole ? 3 : tropic ? 1 : Math.floor(phase);
+  const zone = pole ? 'Полярный пояс' : lat < .15 ? 'Экватор' : tropic ? 'Тропики' : lat < .62 ? 'Умеренный пояс' : 'Приполярье';
+  const summer = Math.max(-1, Math.min(1, (1 - Math.abs(phase - 1.5))*2));
+  // В тропиках слабо меняется температура, заметнее меняется влажность.
+  const amplitude = Math.min(1, 1.2 - lat, .12 + 13 * Math.max(0, lat - .27));
+  const temp = Math.round(30 - 54 * lat + amplitude * 21 * summer + 4 * (noise(x/30,z/30,st.seed)-.5));
+  const threshold = lat < .15 ? .41 : tropic ? .55 - summer*.21 : [.54,.66,.42,.55][season];
+  const clouds = t => noise(x/23 - t/65, z/20 + t/230, st.seed + 91);
+  const cloud = clouds(time), wet = cloud > threshold, heavy = cloud > threshold + .19;
+  const snow = temp <= 0, rain = wet && !snow;
+  const mud = !snow && (heavy || clouds(time-30)>threshold || clouds(time-60)>threshold);
+  const weather = snow ? (wet ? heavy ? 'Метель' : 'Снегопад' : 'Снег') :
+    (rain ? heavy ? 'Ливень' : 'Дождь' : 'Ясно') + (mud ? ' · грязь' : '');
+  const name = pole ? 'Вечная зима' : tropic ? (lat < .15 ? 'Круглый год тепло' : summer > 0 ? 'Влажный сезон' : 'Сухой сезон') : names[season];
+  return { zone, name, season, temp, snow, wet, rain, heavy, mud, weather };
+}
+
+export const coverage = pl => Math.min(1, (pl?.coats || 0) / Math.max(1, (pl?.pop || 0) + (pl?.sol || 0)));
+export const cold = c => c ? Math.min(1, Math.max(0, (8 - c.temp) / 22)) : 0;
+export function delay(c, pl, road) {
+  if (!c) return 1;
+  const ground = c.snow ? .25 : c.mud ? .32 : 0;
+  return 1 + ground * (road ? .3 : 1) + (c.wet ? c.heavy ? .32 : .15 : 0) + cold(c) * .35 * (1 - coverage(pl));
+}
+
+export function weatherAt(st, w, p) {
   if (!seasonal(st)) return null;
   const phase = yearPhase(st), season = Math.floor(phase / SEASON);
-  const { weather, effect } = skyAt(st, st.time);
+  const local = climate(w, st, p);
+  const { weather, effect } = skyAt(st, st.time, local?.season);
   const change = (Math.floor(st.time / INTERVAL) + 1) * INTERVAL;
   return {
-    season, name: names[season], year: 1 + Math.floor(st.time / YEAR), weather, effect,
-    seconds: Math.ceil(change - st.time), next: skyAt(st, change).weather,
+    season, name: names[season], year: 1 + Math.floor(st.time / YEAR), weather,
+    ...local, effect, seconds: Math.ceil(change - st.time), next: local ? skyAt(st, change, climate(w,st,p,change)?.season).effect : skyAt(st, change).weather,
     remaining: Math.ceil(SEASON - st.time % SEASON),
   };
 }
 
-export function weatherYield(st, building) {
+export function weatherYield(st, building, w, p) {
   if (!seasonal(st)) return 1;
-  return 1 + (skyAt(st, st.time).bonus[building] || 0) / 100;
+  return 1 + (skyAt(st, st.time, climate(w,st,p)?.season).bonus[building] || 0) / 100;
 }
 
 export function weatherTick(st) {
@@ -77,5 +110,5 @@ export function weatherTick(st) {
   if (!forecast) return;
   const start = forecast.remaining === SEASON;
   st.events.push({ e: 'weather', pr: start ? 1 : 2,
-    txt: forecast.name + ' · ' + forecast.weather + ' · ' + forecast.effect });
+    txt: start ? 'Северное полушарие · ' + forecast.name : 'Обновился прогноз урожая по регионам' });
 }

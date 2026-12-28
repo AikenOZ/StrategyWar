@@ -1,3 +1,4 @@
+import { makeWeather } from './weather.js';
 import { districtSize } from '../sim/district.js';
 // Рендер «Пантеона»: единый гекс-мир от политической карты до улиц. Только читает world/state.
 import * as THREE from 'three';
@@ -33,6 +34,7 @@ export function createRenderer(canvas, world) {
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03; scene.add(hemi, sun, sun.target);
   const pt = makeProvTex(w.nP), cam = makeCam(w, canvas), models = makeModels(), edges = provEdges(w);
   const ter = buildTerrain(w, Y, pt.uni); scene.add(ter.group);
+  const weatherFrame = makeWeather(scene, w, Y, pt);
   const bridges = new Bridges(w, Y, scene);
   const gy = (x, z) => { const [q, r] = tileAt(x, z), a = w.tileId.get(key(q, r)); return a === undefined ? 0 : Math.max(Y[a], w.t[a] <= 1 ? -0.06 : -9); };
   cam.groundAt = gy;
@@ -97,6 +99,7 @@ export function createRenderer(canvas, world) {
     pt.uni.uTint.value = lerp(0.16 + Math.min(1, d / 90) * 0.18, 0.82, mapK); pt.uni.uReveal.value = 0; pt.uni.uMap.value = mapK;
     scene.background.copy(SKY).lerp(MAPBG, mapK); scene.fog.color.copy(scene.background); scene.fog.near = d * 1.4; scene.fog.far = d * 3.6 + 40;
     ter.setDistance(d);
+    weatherFrame(state, fog, cam.state, time);
     bridges.frame(cam.state, time, view.bridgeKey, pt.uni.uFlat.value);
     for (const mesh of [ov.faint, ov.owner, ov.sel]) {
       const k = pt.uni.uFlat.value;
@@ -253,7 +256,7 @@ export function createRenderer(canvas, world) {
     viewport.set(r.width, r.height);
     ren.setPixelRatio(pr); ren.setSize(Math.max(1, r.width), Math.max(1, r.height), false); cam.camera.aspect = r.width / Math.max(1, r.height); cam.camera.updateProjectionMatrix(); }
   function stats() { const i = ren.info; return { calls: i.render.calls, tris: i.render.triangles, fps: Math.round(fps), terrainTris: ter.tris, nearTris: near.tris(), level: cam.level(), dist: Math.round(cam.state.d), geoms: i.memory.geometries }; }
-  function dispose() { labels.dispose(); scene.traverse(o => { o.geometry?.dispose?.(); if (o.material) [].concat(o.material).forEach(m => m.dispose()); }); pt.tex.dispose(); ren.dispose(); }
+  function dispose() { labels.dispose(); scene.traverse(o => { o.geometry?.dispose?.(); if (o.material) [].concat(o.material).forEach(m => m.dispose()); }); pt.tex.dispose(); pt.uni.uCover.value.dispose(); ren.dispose(); }
   resize();
   const api = { update, frame, pick, unitPoints, armyPoints, workerAt, workerPos, cam, project, effect: e => fx.effect(e?.e === 'taken' && e.pid >= 0 ? { ...e, color: colOf(e.pid).getHex() } : e), setQuality, resize, dispose, stats, renderer: ren, scene, get state() { return state; }, get view() { return view; }, _dbg: { armies, near, ov, fx, labels } };
   globalThis.__pnR = api; // для отладки и замеров

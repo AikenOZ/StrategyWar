@@ -51,6 +51,8 @@ const C = {
   engine: (w, st, i, c) => engineOrder(st, i, c),
   aim: (w, st, i, c) => aimOrder(st, i, c),
   master: (w, st, i, c) => autoOrder(st, i, c),
+  warmth: (w, st, i, c, pl) => ['saveWood','stopSewing'].includes(c.key) && typeof c.v === 'boolean'
+    ? ok(() => { pl[c.key] = c.v; }) : no('Неверный режим снабжения'),
   ration: (w, st, i, c, pl) => [0,1,2].includes(c.v) ? ok(() => { pl.ration = c.v; }) : no('Неверный паёк'),
   post: (w, st, i, c) => postOrder(st, i, c),
   salvage, freight, excavate,

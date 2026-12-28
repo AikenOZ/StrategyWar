@@ -49,10 +49,10 @@ export function createHud(G) {
     }).join('') + '<button class="r" data-a="more" data-pop="1" aria-label="Все ресурсы" title="Все ресурсы и доходы">▾</button>';
   }
   function forecast(st) {
-    const f = weatherAt(st), w = floodForecast(st);
+    const f = weatherAt(st, G.world, G.me.cap), w = floodForecast(st);
     const peace = st.time < st.opts.peace && !st.opts.earlyWar ? '<p>Мирное время · '+secs(st.opts.peace-st.time)+'</p>' : '';
-    return (f ? `<h3>${f.name} · год ${f.year}</h3><p>${f.weather}</p><p class="gold">${f.effect}</p>
-      <p>Через ${secs(f.seconds)} · ${f.next}</p><p>До смены сезона · ${secs(f.remaining)}</p>` : '<h3>Время партии</h3>') +
+    return (f ? `<h3>${f.name} · год ${f.year}</h3><p>Столица · ${f.zone} · ${f.temp} °C · ${f.weather}</p><p class="gold">${f.effect}</p>
+      <p>Через ${secs(f.seconds)} · ${f.next}</p><p>До смены четверти года · ${secs(f.remaining)}</p><p>Осадки местные. Расход дров и пошив одежды — во вкладке «Город».</p>` : '<h3>Время партии</h3>') +
       (w ? `<p class="${w.active||w.warning?'warn':''}">${w.active?'Спад воды':'Паводок'} через ${secs(w.seconds)}</p>` : '') +
       peace + '<button data-a="sheetp" data-s="goals" class="btn sm">Цели партии</button>';
   }
@@ -68,11 +68,11 @@ export function createHud(G) {
     }
     const nd = (pl.need || []).slice(0, 1);
     patch(needs, nd.map((n, i) => `<button class="chip${n.hot ? ' hot' : ''}" data-a="need" data-i="${i}" data-pop="1" title="${esc(n.why || '')}">${esc(n.txt)}</button>`).join(''));
-    const f = weatherAt(st), flood = floodForecast(st);
+    const f = weatherAt(st, G.world, pl.cap), flood = floodForecast(st);
     const wet = flood?.active || flood?.warning;
-    const sky = !f || /Солнце|Жара|Засуха|Прояснение|лето/.test(f.weather) ? '<i class="art sun"></i>' :
-      '<i class="sky">'+icon(wet?'flood':f.season===3?'snow':/Гроза/.test(f.weather)?'storm':/Ливень|дождь|Морось/.test(f.weather)?'rain':'cloud',{size:30})+'</i>';
-    patch(clk, `<button class="forecast${wet?' warn':''}" data-a="forecast" data-pop="1" title="Прогноз, паводки и мирное время">${sky}<span>${f ? f.name+' · '+(flood?.active?'Паводок':f.weather) : 'Время партии'}<br>${clock(st.time)}</span></button>
+    const sky = !f || /Ясно/.test(f.weather) ? '<i class="art sun"></i>' :
+      '<i class="sky">'+icon(wet?'flood':f.snow?'snow':/Гроза/.test(f.weather)?'storm':/Ливень|Дождь/.test(f.weather)?'rain':'cloud',{size:30})+'</i>';
+    patch(clk, `<button class="forecast${wet?' warn':''}" data-a="forecast" data-pop="1" title="Прогноз, паводки и мирное время">${sky}<span>${f ? f.temp+' °C · '+(flood?.active?'Паводок':f.weather.split(' · ')[0]) : 'Время партии'}<br>${clock(st.time)}</span></button>
       <button class="ib${st.paused ? ' on' : ''}" data-a="pause" title="Пауза для всех · P" aria-label="${st.paused ? 'Продолжить' : 'Пауза'}">${icon(st.paused ? 'play' : 'pause',{size:18})}</button>
       <button class="ib" data-a="speed" title="Скорость игры" aria-label="Скорость ×${String(st.speed).replace('.', ',')}">×${String(st.speed).replace('.', ',')}</button>
       <button class="ib" data-a="menu" title="Меню · Esc" aria-label="Меню">${icon('menu',{size:18})}</button>`);

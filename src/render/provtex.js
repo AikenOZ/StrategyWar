@@ -6,6 +6,8 @@ export function makeProvTex(nP) {
   const tex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat);
   tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.needsUpdate = true;
   const uni = { uProv: { value: tex }, uTint: { value: 0.25 }, uTime: { value: 0 }, uReveal: { value: 0 }, uMap: { value: 0 }, uFlat: { value: 0 } };
+  uni.uCover = { value: new THREE.DataTexture(new Uint8Array(W*H), W, H, THREE.RedFormat) };
+  uni.uCover.value.needsUpdate = true;
   return { tex, data, W, uni };
 }
 
@@ -15,22 +17,24 @@ export function patchMat(mat, uni, { water = false } = {}) {
     Object.assign(sh.uniforms, uni);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-attribute float aPid; uniform sampler2D uProv; uniform float uReveal; uniform float uFlat; varying vec4 vProv; varying vec3 vWp;`)
+attribute float aPid; uniform sampler2D uProv; uniform sampler2D uCover; varying float vCover; uniform float uReveal; uniform float uFlat; varying vec4 vProv; varying vec3 vWp;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-{ int id = int(aPid + 0.5); vProv = id < 0 ? vec4(0.0) : texelFetch(uProv, ivec2(id % 64, id / 64), 0); }
+{ int id = int(aPid + 0.5); vCover = id < 0 ? 0.0 : texelFetch(uCover, ivec2(id % 64, id / 64), 0).r; vProv = id < 0 ? vec4(0.0) : texelFetch(uProv, ivec2(id % 64, id / 64), 0); }
 if (max(vProv.a, uReveal) < 0.25) transformed.y = 0.55 + transformed.y * 0.03;
 transformed.y = mix(transformed.y, ${water ? '0.015' : '0.0'}, uFlat);`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
 vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform float uTint; uniform float uTime; uniform float uReveal; uniform float uMap; varying vec4 vProv; varying vec3 vWp;
+varying float vCover; uniform float uTint; uniform float uTime; uniform float uReveal; uniform float uMap; varying vec4 vProv; varying vec3 vWp;
 float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float nz(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   return mix(mix(hh(i), hh(i+vec2(1,0)), f.x), mix(hh(i+vec2(0,1)), hh(i+vec2(1,1)), f.x), f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 ${water ? `{ float w1 = nz(vWp.xz*0.9 + vec2(uTime*0.35, uTime*0.2)), w2 = nz(vWp.xz*2.3 - vec2(uTime*0.25, -uTime*0.3));
   float sp = smoothstep(0.78, 0.95, w1*0.6 + w2*0.5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85,0.95,1.0), sp*0.45) * (0.92 + 0.12*w1); }` : ''}
+${water ? '' : `if (vCover > .8) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.79,.88,.97), .68);
+else if (vCover > .1) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.16,.095,.044), vCover);`}
 { float own = step(0.01, vProv.r + vProv.g + vProv.b) * step(0.5, fract(vProv.a * 255.0 / 2.0) * 2.0);
   vec3 oc = vProv.rgb; float g0 = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(g0) * vec3(1.08, 1.02, 0.9), uMap * 0.5 * (1.0 - own));

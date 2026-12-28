@@ -4,7 +4,7 @@ import { count, findPath } from './rules.js';
 import { bfs } from './state.js';
 import { rand } from './rng.js';
 import { T } from './worldgen.js';
-import { weatherAt } from './weather.js';
+import { climate } from './weather.js';
 import { clearPlan } from './orders.js';
 
 // n — обычный размер стада, max — предел; might — сила зверя в бою; food, gold — добыча с головы; rest — секунд на одном месте.
@@ -15,7 +15,7 @@ export const BEASTS = {
   bear: { n: 'Медведь', g: 'медведей', size: 1, max: 2, might: 10, food: 45, gold: 25, rest: 80, home: [T.FOREST, T.MOUNT, T.HILL], share: 1, pred: true, d: 'Один стоит десятка ополченцев. Зимой спит' },
 };
 export const BK = Object.keys(BEASTS);
-const winter = st => weatherAt(st)?.season === 3;
+const winter = (world, st, p) => climate(world, st, p)?.snow;
 const ok = (w, k, p) => w.land[p] && BEASTS[k].home.includes(w.dom[p]);
 const alive = b => b.n >= .5;
 
@@ -52,7 +52,7 @@ export function beastMove(world, st) {
 }
 /** Хищник пришёл в провинцию. */
 function prey(world, st, b) {
-  const B = BEASTS[b.k], v = st.prov[b.p], cold = winter(st) ? 1.5 : 1;
+  const B = BEASTS[b.k], v = st.prov[b.p], cold = winter(world, st, b.p) ? 1.5 : 1;
   const lost = (st.scouts || []).filter(x => x.p === b.p && x.to < 0 && rand(st) < .3);
   if (lost.length) { st.scouts = st.scouts.filter(x => !lost.includes(x)); for (const x of lost) st.events.push({ e: 'scoutlost', p: b.p, pid: x.o, pr: 1, txt: 'Разведчика растерзали: ' + B.n.toLowerCase() }); }
   const herd = st.beasts.find(x => x !== b && !BEASTS[x.k].pred && x.p === b.p && x.to < 0 && alive(x));
@@ -69,13 +69,14 @@ function prey(world, st, b) {
 /** Раз в секунду: охота отрядов и заимок, кочёвка, приплод. */
 export function beastTick(world, st) {
   if (!st.beasts) spawn(world, st);
-  const at = new Map(), cold = winter(st);
+  const at = new Map();
   for (const b of st.beasts) at.set(b.id, b);
   for (const a of st.armies) if (a.hunt) { const b = at.get(a.hunt); if (!b || !alive(b) || a.bt || a.o < 0) { delete a.hunt; continue; }
     if (a.to < 0 && a.p === b.p && b.to < 0) { a.path = []; fight(world, st, a, b); } else if (a.to < 0 && !a.path.length) { const p = b.to >= 0 ? b.to : b.p, path = p === a.p ? [] : findPath(world, st, a, p); if (path) { a.path = path; a.mode = 'move'; } else delete a.hunt; } }
   for (const b of st.beasts) { if (!alive(b) || b.to >= 0) continue; const B = BEASTS[b.k], v = st.prov[b.p];
     if (st.tick % 100 === 0 && v.o >= 0 && !B.pred) { // лесная заимка берёт зверя сама
       const h = v.b.find(x => x.k === 'hunt' && !x.off && x.w); if (h) { const n = Math.min(b.n, .5 * h.lv); b.n -= n; st.players[v.o].res.food += n * B.food * 1.5; } if (b.k === 'boar' && v.b.some(x => x.k === 'farm')) st.players[v.o].res.food = Math.max(0, st.players[v.o].res.food - b.n); }
+    const cold = winter(world, st, b.p);
     if (st.tick % 300 === 0) b.n = Math.min(B.max, b.n * (B.pred ? cold ? .97 : 1.01 : cold ? 1 : 1.08));
     if (b.k === 'bear' && cold || --b.w > 0) continue;
     let to = -1, bs = -1; for (const p of world.nb[b.p]) { if (!world.land[p]) continue; const x = st.prov[p]; let s = rand(st) + (ok(world, b.k, p) ? 1 : 0);

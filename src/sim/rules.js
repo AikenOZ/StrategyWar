@@ -125,11 +125,12 @@ export function defence(st, p, pid) {
 }
 export const roadK = (st, a, b) => st.prov[a].road && st.prov[b].road ? D.ROAD.k : 1;
 /** Секунд на переход между соседними провинциями. */
+import { climate, delay } from './weather.js';
 export function stepTime(world, st, a, from, to) {
   let sp = 9; for (const k of D.UK) if (a.u[k] > .5) sp = Math.min(sp, D.UNIT[k].spd); if (sp === 9) sp = 1;
   const pl = a.o >= 0 ? st.players[a.o] : null, t = world.dom[to], rk_ = roadK(st, from, to);
   const ter = t === T.MOUNT ? 1.7 : t === T.SWAMP ? 1.5 : t === T.FOREST || t === T.HILL || t === T.SNOW ? 1.25 : 1;
-  return D.WAR.step * crossingTime(world, st, from, to, pl && mod(pl, 'river')) * (rk_ > 1 ? 1 : ter) / (sp * rk_ * (rk_ > 1 && pl ? 1 + mod(pl, 'road') : 1) * (1 + (pl ? mod(pl, 'speed') : 0)));
+  return delay(climate(world, st, to), pl, rk_ > 1) * D.WAR.step * crossingTime(world, st, from, to, pl && mod(pl, 'river')) * (rk_ > 1 ? 1 : ter) / (sp * rk_ * (rk_ > 1 && pl ? 1 + mod(pl, 'road') : 1) * (1 + (pl ? mod(pl, 'speed') : 0)));
 }
 /** Кратчайший путь армии; чужие мирные земли закрыты. */
 export function findPath(world, st, a, to, known = true) {

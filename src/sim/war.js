@@ -1,5 +1,6 @@
 // Война: марши, бои, осады, захват, снабжение.
 import * as D from './data.js';
+import { climate, cold, coverage } from './weather.js';
 import { mod, war, ally, count, atkOf, defAvg, wallK, militia, isCap, stepTime, armyPop, findPath, might, popCap } from './rules.js';
 import { bfs, newArmy, newProv } from './state.js';
 import { beginSiege, siegeTick, fortLevel } from './siege.js';
@@ -203,7 +204,7 @@ export function upkeepTick(world, st) {
     for (const a of st.armies) { if (a.o < 0) continue; const pl = st.players[a.o], t = pl.team; let d = near[t]; if (!d) { const src = []; for (let p = 0; p < world.nP; p++) if (st.prov[p].o >= 0 && st.players[st.prov[p].o].team === t) src.push(p); d = near[t] = bfs(world, src); } a.far = d[a.p] - D.WAR.range - mod(pl, 'supply'); } }
   for (const a of st.armies.slice()) {
     if (a.o < 0) continue;
-    if (a.far > 0) a.sup = Math.max(0, a.sup - .012); else a.sup = Math.min(1, a.sup + .05);
+    if (a.far > 0) a.sup = Math.max(0, a.sup - .012 * (1 + cold(climate(world, st, a.p)) * (1 - coverage(st.players[a.o])))); else a.sup = Math.min(1, a.sup + .05);
     if (a.sup <= 0) { for (const k of D.UK) a.u[k] *= 1 - D.WAR.attr * (1 + a.far * .3); if (count(a.u) < .6) { kill(st, a); continue; } }
     if (!a.bt) a.mor = Math.min(a.sup > 0 ? 1 : .5, a.mor + .012);
   }
