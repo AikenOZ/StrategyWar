@@ -22,7 +22,7 @@ export function createInput(G) {
   let cursor, press, hold, pending, preview, drag, moved = false;
   const selected = () => G.army(G.sel.army);
   function reset() {
-    clearTimeout(hold); pointers.clear(); keys.clear(); press = cursor = null;
+    clearTimeout(hold); pointers.clear(); keys.clear(); press = cursor = null; cam.hold(false); pinched = false;
     drag = null; box.hidden = true;
     view.hover = preview = null; tip.hidden = plate.hidden = true; G.showPath();
   }
@@ -53,7 +53,7 @@ export function createInput(G) {
     place(plate,e.clientX,e.clientY);
   }
   const confirmAt = (e, label, action, more = []) => ask(e, '', [[label,action],...more]);
-  function march(a, p, e, touch) {
+  function march(a, p, e, touch, s = -1) {
     const ids = groups.current(), v = G.st.prov[p], to = v.o;
     function go(war = null) {
       if (G.st.prov[p].o !== to || war && G.isAlly(to)) return G.feed.toast('Обстановка изменилась. Выбери цель заново');
@@ -77,7 +77,7 @@ export function createInput(G) {
       return confirmAt(e, 'Объявить войну · ' + G.st.players[to].name + ' и идти', () => go(war));
     }
     if (!touch) return go();
-    const r = pathOf(G.world,G.st,a,p), foe = (v.vis & (1<<G.team())) && hostileTo(G.st,G.pid,p), look = ['Осмотреть',()=>G.select({p})];
+    const r = pathOf(G.world,G.st,a,p), foe = (v.vis & (1<<G.team())) && hostileTo(G.st,G.pid,p), look = ['Осмотреть',()=>G.select({p,s})];
     const info = '<b>'+esc(provName(G.world,p))+'</b>'+(r ? ' · путь '+secs(r.t) : ' · путь закрыт')+(foe && r && ids.length===1 ? '<br>'+odds(G.st,a,p,G.world,r.path.at(-2)??a.p).txt : '');
     if (!r && ids.length===1) return ask(e,info,[look]);
     const more = [look]; if (ids.length===1 && !a.bt && (a.to>=0 || a.path.length)) more.unshift(['+ точка пути',()=>{ e={shiftKey:true}; go(); }]);
@@ -90,7 +90,7 @@ export function createInput(G) {
     if (e.button === 2 && G.mode) return G.setMode(null);
     if (G.mode?.build && G.build.click(hit, e)) return;
     if (touch && !G.mode && !long && hit.army==null) {
-      const look = ['Осмотреть',()=>land ? G.select({p,s:cam.level()==='street'?hit.s:-1}) : G.panel.close()];
+      const look = ['Осмотреть',()=>land ? G.select({p,s:cam.level()!=='map'?hit.s:-1}) : G.panel.close()];
       if (G.sel.scout && hit.scout==null && land) return ask(e,'',[['Разведать здесь',()=>G.send({t:'scout',act:'go',id:G.sel.scout,p,s:hit.s})],look]);
       if (G.sel.fleet) {
         const target=hit.ship, foe=target!=null && G.st.fleet.find(x=>x.id===target)?.o!==G.pid;
@@ -132,7 +132,7 @@ export function createInput(G) {
       return;
     }
     if (a?.o === G.pid && land && (e.button === 2 || G.mode?.march || (touch && a.p !== p && hit.army == null)))
-      return march(a,p,e,touch && !G.mode);
+      return march(a,p,e,touch && !G.mode,cam.level()!=='map'?hit.s:-1);
     if (e.button !== 0) return;
     if (hit.scout!=null) {
       const sc=G.st.scouts?.find(x=>x.id===hit.scout);
@@ -151,7 +151,7 @@ export function createInput(G) {
     }
     else G.panel.close();
   }
-  let glide = null, vel = null;
+  let glide = null, vel = null, pinched = false;
   const span = () => { const [a,b] = pointers.values(); return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)); };
   on(canvas,'contextmenu', e => e.preventDefault());
   // Долгое касание кнопки: отряд добавляется к группе, у остальных показываем подсказку вместо нажатия.
@@ -175,6 +175,7 @@ export function createInput(G) {
   on(canvas,'pointerdown', e => {
     clearTimeout(hold); tip.hidden = plate.hidden = true; glide = vel = null;
     canvas.setPointerCapture(e.pointerId);
+    if (e.pointerType==='touch') cam.hold(true);
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     press = pointers.size === 1 ? e : null;
     if (!press) { drag = null; box.hidden = true; }
@@ -202,15 +203,17 @@ export function createInput(G) {
       box.style.width = Math.abs(x - drag.clientX) + 'px';
       box.style.height = Math.abs(y - drag.clientY) + 'px';
     } else if (before) {
-      const m1 = mid(); cam.grab(m0.x,m0.y,m1.x,m1.y); cam.zoomAt(m1.x,m1.y,before/span());
+      const m1 = mid(); pinched = true; vel = null; cam.pinch(m0.x,m0.y,m1.x,m1.y,before/span());
     } else if (e.buttons & 4) cam.rotate((prev.x-x)*.008);
-    else if (finger && pointers.size===1) {
+    else if (finger && pinched) {
+      // Один палец уже убран, второй ещё скользит: карту не трогаем.
+    } else if (finger && pointers.size===1) {
       cam.grab(prev.x,prev.y,x,y);
       const t = performance.now(), dt = Math.max(1,t-(vel?.t??t-16)), k = .4; vel = {t,x:(vel?.x||0)*(1-k)+(prev.x-x)/dt*k,y:(vel?.y||0)*(1-k)+(prev.y-y)/dt*k};
     } else cam.pan(prev.x-x,prev.y-y);
   });
   on(canvas,'pointerup', e => {
-    clearTimeout(hold); pointers.delete(e.pointerId);
+    clearTimeout(hold); pointers.delete(e.pointerId); if (!pointers.size) { cam.hold(false); pinched = false; }
     if (drag && !box.hidden) groups.box(drag,e);
     else if (press?.pointerId === e.pointerId) click(e);
     press=drag=null; box.hidden=true;

@@ -241,6 +241,8 @@ export function createRenderer(canvas, world) {
     let army = null, best = near.finger ? 38 : 28; const lx = cx - r.left, ly = cy - r.top, ids = labels.at(lx, ly);
     if (ids?.length) { const st = state; army = ids.find(id => st?.armies?.find(a => a.id === id)?.o === view.pid) ?? ids[0]; }
     else for (const it of armies.list) for (const hy of [it.y, (it.y + armies.pos.get(it.a.id)?.y) / 2]) { const s = scr(it.x, hy, it.z); const dd = Math.hypot(s.x - lx, s.y - ly); if (dd < best) { best = dd; army = it.a.id; } }
+    // Рассыпанный по постам отряд выбирается касанием любого караула.
+    if (!ids?.length && army == null) { best = near.finger ? 24 : 16; for (const it of armies.spots) { if (it.a.o !== view.pid) continue; const s = scr(it.x, it.y, it.z), dd = Math.hypot(s.x - lx, s.y - ly); if (s.visible && dd < best) { best = dd; army = it.a.id; } } if (army == null) best = near.finger ? 38 : 28; }
     let scout=null,ship=null;
     if(typeof army==='string') { if(army[0]==='f') ship=+army.slice(1); else scout=+army.slice(1); army=null; }
     if(!ids?.length) for(const list of [armies.scouts,armies.ships]) for(const it of list) {

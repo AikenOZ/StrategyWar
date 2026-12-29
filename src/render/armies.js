@@ -8,6 +8,7 @@ import { Pool } from './pool.js';
 import { armyN, UNITS, hashf, tx, tz } from './util.js';
 import { troopModels, teamMaterial } from './troops.js';
 import { wallSegs, segToward } from './walls.js';
+import { makePosts } from './posts.js';
 import { direction, post } from '../sim/fronts.js';
 import { side } from '../sim/war.js';
 import { ally } from '../sim/rules.js';
@@ -58,6 +59,7 @@ export class Armies {
     add('dust', T.puff, 300, soft(0xc8b896, .6), false);
     add('oil', T.puff, 160, glow(0xffa030, .9), false);
     add('rubble', T.stone, 300, new THREE.MeshLambertMaterial({ color: 0x9a9284, flatShading: true }));
+    this.posts = new Map(); this.idle = new Map(); this.spots = []; this.duty = new Map();
     this.prev = new Map(); this.list = []; this.groups = []; this.pos = new Map(); this.scouts = [];
     this.rallies = []; this.loss = new Map(); this.dead = []; this.front = new Map(); this.oil = new Map(); this.now = 0;
   }
@@ -134,7 +136,7 @@ export class Armies {
 
   frame(state, view, alpha, time, lvl, colOf, visible, camD, frustum) {
     const w = this.w, P = this.P; this.now = time;
-    for (const k in P) P[k].begin(); this.list.length = 0; this.groups.length = 0; this.pos.clear(); this.ships.length=0; this.scouts.length = 0; this.rallies.length = 0;
+    for (const k in P) P[k].begin(); this.list.length = 0; this.groups.length = 0; this.pos.clear(); this.spots.length = 0; this.duty.clear(); this.ships.length=0; this.scouts.length = 0; this.rallies.length = 0;
     if (!state) return this.end();
     const map = lvl === 'map', street = lvl === 'street', sc = street ? .3 : lvl === 'prov' ? .5 : Math.min(7, camD / 30);
     this.ctx = { state, time, street, map, sc, frustum, colOf };
@@ -146,12 +148,25 @@ export class Armies {
       const siege = b.phase === 'siege' && walled && hp > 0;
       bmap.set(b.id, { b, v, pr, walled, hp, siege, segs: walled ? wallSegs(w, this.Y, this.E, b.p, moatOf(v),state).segs : null, slots: new Map(), n: [0, 0], o: [-2, -2], ids: [[], []], fronts: [[], []] });
     }
+    const fought = new Set((state.battles || []).map(b => b.p));
     // группы для подписей: бой, стоянка (провинция+владелец), марш
     const stay = new Map(), pts = [], at = [0, 0, 0, 1], byProv = new Map();
     for (const a of state.armies || []) {
       const n = armyN(a); if (!n || !(a.p >= 0)) continue; const pa = w.prov[a.p]; if (!pa) continue;
       if (a.sea ? !spotted(w,state,view.pid,a) : !visible(a.p, a.to, a.o)) continue;
-      const c = colOf(a.o), B = a.bt ? bmap.get(a.bt) : null; let x = pa.x, z = pa.z, fx = 0, fz = 1, mode = 'idle', spot = null;
+      const c = colOf(a.o), B = a.bt ? bmap.get(a.bt) : null;       let x = pa.x, z = pa.z, fx = 0, fz = 1, mode = 'idle', spot = null;
+      // Стоящее войско не толпится в замке: люди на башнях, стенах и заставах границы.
+      const free = !B && !map && !a.sea && !a.colony && !(a.to >= 0) && !a.path?.length && !fought.has(a.p) && state.prov[a.p].o >= 0 && !hostileTo(state, a.o, state.prov[a.p]);
+      if (!free) this.idle.set(a.id, Infinity); else if (this.idle.get(a.id) === Infinity) this.idle.set(a.id, time);
+      if (free) {
+        const at = this.guard(a.p, a.u, n, c, a);
+        if (at) {
+          if (a.plan && w_ok(w, a.plan.s)) this.rallies.push(a.plan);
+          const key = a.p * 64 + a.o + 1; let g = stay.get(key);
+          if (!g) stay.set(key, g = { kind: 'army', x: at.x, y: at.y + (street ? .75 : 1.2), z: at.z, n: 0, o: a.o, ids: [], stance: stanceOf(a) });
+          g.n += n; g.ids.push(a.id); continue;
+        }
+      }
       if (a.sea?.length) {
         const path=a.sea, scale=map?Math.max(1,sc):.86;
         const lead=a.k*(path.length-1);
@@ -188,6 +203,9 @@ export class Armies {
         g.n += n; g.ids.push(a.id); g.y = Math.max(g.y, top); }
     }
     for (const g of stay.values()) this.groups.push(g);
+    // Гарнизон тоже на виду: часовые на стенах и у ворот.
+    if (!map) for (let p = 0; p < w.nP; p++) { const v = state.prov[p]; if (v.o < 0 || !(v.gar >= 1) || fought.has(p) || !visible(p, -1, v.o)) continue;
+      const k = Math.ceil(v.gar / 2); this.guard(p, { bow: Math.ceil(k * .5), spear: Math.floor(k * .5) }, k, colOf(v.o), null); }
     for (const B of bmap.values()) {
       if (!B.n[0] && !B.n[1]) continue;
       const def = B.n[1] + (B.b.mil || 0), y = this.gy(B.pr.x, B.pr.z) + (map ? 1.6 * sc : street ? 1.6 : 2.2);
@@ -251,6 +269,62 @@ export class Armies {
     if (sd === 1 && B.siege) F.wallTop = true;
     return F;
   }
+  /** Доли родов войск среди fig фигур методом наибольшего остатка. */
+  shares(units, n, fig) {
+    const cnt = {}, rem = [], u = {}; let used = 0;
+    for (const k in units || {}) if (units[k] > 0) u[KIND(k)] = (u[KIND(k)] || 0) + units[k];
+    for (const k of ORDER) { const q = (u[k] || 0) / n * fig; cnt[k] = Math.floor(q); used += cnt[k]; if (u[k] > 0) rem.push([q - cnt[k], k]); }
+    rem.sort((p, q) => q[0] - p[0]); for (let i = 0; used < fig && i < rem.length; i++, used++) cnt[rem[i][1]]++;
+    if (!used) cnt.spear = 1;
+    return cnt;
+  }
+  /** Караул провинции: стрелки наверху, пехота поровну, конница и машины на земле. Без отряда a рисуем гарнизон. */
+  guard(p, units, n, c, a) {
+    const { state, street, time, sc, frustum } = this.ctx, w = this.w, v = state.prov[p], C = w.prov[p], P = this.P;
+    let post = this.posts.get(p); const sign = v.o + '/' + v.wall + '/' + (v.whp > 0) + '/' + moatOf(v);
+    if (!post || post.sign !== sign || time - post.t > 4) this.posts.set(p, post = { ...makePosts(w, this.Y, this.E, state, p, (x, z) => dry(w, x, z, state), WALL_H), sign, t: time });
+    const { top, ground } = post; if (!ground.length && !top.length) return null;
+    let duty = this.duty.get(p); if (!duty) this.duty.set(p, duty = { top: 0, ground: 0, row: [] });
+    const first = ground.length ? ground[duty.ground % ground.length] : top[duty.top % top.length], fy = first.y ?? this.gy(first.x, first.z);
+    const seen = !frustum || frustum.intersectsSphere(SPH.set(V.set(C.x, fy, C.z), 7.5));
+    const marks = [], main = { x: first.x, y: fy, z: first.z };
+    if (seen) {
+      const cnt = this.shares(units, n, Math.max(1, Math.min(a ? 26 : 10, Math.round(a ? n / 1.6 : n)))), up = [], down = [];
+      for (const k of ORDER) for (let i = 0; i < cnt[k]; i++) {
+        const high = k === 'bow' || k === 'hunter' || k === 'mage' || (k !== 'horse' && k !== 'siege' && i % 2 === 1);
+        (high && duty.top + up.length < top.length || !ground.length ? up : down).push(k);
+      }
+      // Только что пришли: из центра расходятся по местам.
+      const t0 = a ? this.idle.get(a.id) : undefined, u = t0 === undefined ? 1 : Math.min(1, (time - t0) / 3.5), going = u < 1;
+      const put = (k, x, y, z, nx, nz, ph) => {
+        let yaw = Math.atan2(nx, nz);
+        if (going) { yaw = Math.atan2(x - C.x, z - C.z); x = C.x + (x - C.x) * u; z = C.z + (z - C.z) * u; y = this.gy(x, z); }
+        else yaw += Math.sin(time * .35 + ph * 9) * .45;
+        this.figure(k, x, y, z, yaw, ph, going ? 'march' : 'idle', c, null, sc, street, time);
+      };
+      up.forEach((k, i) => { const s = top[(duty.top + i) % top.length]; put(k, s.x, s.y, s.z, s.nx, s.nz, hashf(i + 3, p)); if (a) marks.push({ x: s.x, y: s.y, z: s.z, s: .3 }); });
+      duty.top += up.length;
+      const squads = Math.min(ground.length, Math.ceil(down.length / 3)), row = [];
+      down.forEach((k, i) => {
+        const gi = (duty.ground + i % squads) % ground.length, s = ground[gi], j = duty.row[gi] = (duty.row[gi] || 0) + 1, m = (j - 1) % 3, back = Math.floor((j - 1) / 3);
+        const sp = sc * (k === 'siege' ? 1.5 : k === 'horse' ? 1.1 : .8), l = m === 0 ? 0 : m === 1 ? sp : -sp, bk = back * sc * .8;
+        let x = s.x - s.nz * l - s.nx * bk, z = s.z + s.nx * l - s.nz * bk; if (!dry(w, x, z, state)) { x = s.x; z = s.z; }
+        put(k, x, this.gy(x, z), z, s.nx, s.nz, hashf(i, p + 5)); row[gi] = s;
+      });
+      duty.ground += squads;
+      if (a) for (const s of row) if (s) {
+        const y = this.gy(s.x, s.z), bx = s.x - s.nx * sc * .7, bz = s.z - s.nz * sc * .7;
+        if (!going) P.banner.add(bx, this.gy(bx, bz), bz, Math.atan2(s.nx, s.nz) + Math.PI / 2, sc * .9, sc * .9, sc * .9, c.r, c.g, c.b);
+        marks.push({ x: s.x, y, z: s.z, s: Math.max(.45, sc * 1.5) });
+      }
+    }
+    if (a) {
+      const y = main.y + (street ? .75 : 1.2);
+      this.list.push({ a, x: main.x, y, z: main.z, n, c }); this.pos.set(a.id, { ...main, r: sc, marks });
+      for (const m of marks) this.spots.push({ a, x: m.x, y: m.y + sc * .6, z: m.z });
+    }
+    return main;
+  }
   /** Строй отряда: первая линия в (x, z), лицом (fx, fz). Возвращает радиус для кольца выделения. */
   form(a, n, x, z, fx, fz, mode, c, B, spot) {
     const { street, map, sc, time, frustum } = this.ctx, P = this.P, yaw = Math.atan2(fx, fz), y0 = this.gy(x, z);
@@ -258,12 +332,7 @@ export class Armies {
     if (map) { P.banner.add(x, y0, z, yaw + Math.PI / 2, sc * .8, sc * .8, sc * .8, c.r, c.g, c.b); return sc; }
     const fig = Math.max(1, Math.min(street ? 16 : 12, Math.round(n / 2.5))), sp = sc * .8;
     if (frustum && !frustum.intersectsSphere(SPH.set(V.set(x - fx * sp * 2, y0, z - fz * sp * 2), sp * 6))) return sp * 3;
-    // доли родов войск методом наибольшего остатка
-    const cnt = {}, rem = []; let used = 0;
-    const u = {}; for (const k in a.u || {}) if (a.u[k] > 0) u[KIND(k)] = (u[KIND(k)] || 0) + a.u[k];
-    for (const k of ORDER) { const q = (u[k] || 0) / n * fig; cnt[k] = Math.floor(q); used += cnt[k]; if (u[k] > 0) rem.push([q - cnt[k], k]); }
-    rem.sort((p, q) => q[0] - p[0]); for (let i = 0; used < fig && i < rem.length; i++, used++) cnt[rem[i][1]]++;
-    if (!used) cnt.spear = 1;
+    const cnt = this.shares(a.u, n, fig);
     const cols = Math.min(5, Math.max(3, Math.ceil(Math.sqrt(fig * 1.5)))), Lx = -fz, Lz = fx; // Lx,Lz — вправо по фронту
     const v = B?.v, seg = spot?.seg, wl = v?.wall | 0;
     let depth = 0, first = null, width = 0;

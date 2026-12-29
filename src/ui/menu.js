@@ -30,7 +30,7 @@ export function createMenu(G) {
       <div class="acts2">${btn('save','Сохранить')}${btn('export','Скачать файл')}</div>
       ${s.role==='solo'?'':'<div class="link"><input readonly value="'+esc(G.app.link())+'">'+btn('copy','Копировать')+'</div>'}
       ${musicControls()}
-      <div class="acts2">${btn('sound',sound.muted?'Включить эффекты':'Выключить эффекты')}${btn('tasks',prefs.tasks?'Скрыть задания':'Показать задания')}</div>
+      <div class="acts2">${btn('sound',sound.muted?'Включить эффекты':'Выключить эффекты')}${btn('tasks',prefs.tasks?'Скрыть задания':'Показать задания')}${btn('hints',prefs.hints?'Без подсказок':'Подсказки с начала')}</div>
       <span class="why">Качество графики</span>${options('quality',[[0,'Низкое'],[1,'Среднее'],[2,'Высокое']])}
       <span class="why">Масштаб интерфейса</span>${options('scale',[.8,1,1.15,1.3,1.5].map(v=>[v,Math.round(v*100)+'%']))}
       ${touch ? `${canFull()?btn('full',document.fullscreenElement?'Выйти из полного экрана':'Во весь экран'):'<p class="why">Чтобы убрать панели браузера, нажми «Поделиться» и «На экран Домой».</p>'}
@@ -53,6 +53,7 @@ export function createMenu(G) {
     }
     if (a==='chat') { toggle(false); return G.feed.openChat(); }
     if (a==='tasks') G.prefs.tasks=!G.prefs.tasks;
+    if (a==='hints') { G.prefs.hints=!G.prefs.hints; G.prefs.hinted=[]; }
     if (a==='sound') sound.setMuted(!sound.muted);
     if (a==='quality') G.R.setQuality(G.prefs.quality=+d.v);
     if (a==='scale') document.documentElement.style.setProperty('--k', G.prefs.scale=+d.v);

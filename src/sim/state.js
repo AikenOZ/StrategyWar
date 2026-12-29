@@ -112,6 +112,8 @@ export function createGame(world, { seed, size, slots, opts = {} }) {
       s.armies.push(newArmy(s, i, cap, { ...START.army }));
     }
   });
+  // Войска человека по умолчанию стоят на границе, а не в замке. Прямой приказ это отменяет.
+  for (const pl of s.players) if (pl.kind === 'human') { pl.frontier = true; for (const a of s.armies) if (a.o === pl.id) a.stance = 'border'; }
   // Святыни: далеко от стартов и друг от друга
   const ds = bfs(world, st), nS = world.size === 0 ? 5 : 7;
   if(world.islands) for(let p=0;p<world.nP;p++) if(ds[p]<0 && world.land[p] && !world.isle[p]) ds[p]=6;

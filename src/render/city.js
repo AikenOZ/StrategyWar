@@ -5,6 +5,7 @@ import { CORN } from './terrain.js';
 import { WALL } from '../sim/data.js';
 import { isHut } from '../sim/campaign.js';
 import { wallSegs, attackSegs } from './walls.js';
+import { crumbled, towerAt, towerScale } from './posts.js';
 import { STYLE } from './roads.js';
 import { kindOf } from '../sim/realm.js';
 
@@ -114,7 +115,7 @@ export function emitCity(c, p, v, dim, street, busy) {
     for (let i = 0; i < segs.length; i++) { const s = segs[i], nr = near(i), isGate = i === gate;
       let broken;
       if (B) broken = hp <= 0 && (nr === 2 || (nr === 1 && hashf(s.e, 11) < .5));
-      else broken = hp < 0.95 && hashf(s.e, 11) > hp + 0.3;
+      else broken = crumbled(s, hp);
       if(v.forts?.stakes && !isGate && !broken) {
         const offset=moat?.33:.19;
         P.spikes.add(s.x+s.nx*offset,s.y+.03,s.z+s.nz*offset,s.ang,1,1+.12*v.forts.stakes,1,dim);
@@ -124,7 +125,8 @@ export function emitCity(c, p, v, dim, street, busy) {
       const shade = dim * (nr && B ? .72 + .28 * hp : 1);
       const model = broken ? (wl === 1 ? P.palisadeBroken : P.wallBroken) : isGate ? (wl === 1 ? (B ? P.gate1 : P.gate1Open) : (B ? P.gate : P.gateOpen)) : crack && wl > 1 ? P.wallCrack : pool;
       model.add(s.x, s.y, s.z, s.ang, 1, crack && wl === 1 ? .8 : 1, 1, shade);
-      if (wl >= 2 && !broken && !isGate && s.e % 4 === 0) P.tower.add(s.cx + s.c0[0] * (moat ? .754 : .92), s.y, s.cz + s.c0[1] * (moat ? .754 : .92), 0, wl === 3 ? 1.25 : 0.9, wl === 3 ? 1.3 : 0.9, wl === 3 ? 1.25 : 0.9, dim);
+      const tw = !broken && towerAt(s, Math.min(3, wl), moat, isGate);
+      if (tw) { const [kw, kh] = towerScale(wl); (wl === 1 ? P.tower1 : P.tower).add(tw.x, s.y, tw.z, wl === 1 ? s.ang : 0, kw, kh, kw, dim); }
     }
   }
 

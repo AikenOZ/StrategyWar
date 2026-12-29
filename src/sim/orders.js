@@ -138,7 +138,13 @@ function frontier(w,st,a) {
     if(score || w.ports[p].length) edges.push({p,score});
   }
   if (!edges.length) return;
-  let dest=edges.sort((x,y)=>y.score-x.score)[0].p;
+  // Отряды делят границу между собой: где уже стоят свои, туда идут в последнюю очередь.
+  const load=new Map();
+  for(const x of st.armies) if(x!==a && x.o===a.o && x.stance==='border' && !x.bt && !x.sea) {
+    const p=x.path.length ? x.path[x.path.length-1] : x.to>=0 ? x.to : x.p; load.set(p,(load.get(p)||0)+1);
+  }
+  const worth=e=>(e.score+.1)/(1+(load.get(e.p)||0));
+  let dest=edges.reduce((b,e)=>worth(e)>worth(b)+1e-9 ? e : b, edges.find(e=>e.p===a.p) || edges[0]).p;
   if(a.stance==='patrol') {
     edges.sort((x,y)=>x.p-y.p);
     const at=edges.findIndex(e=>e.p===a.p);

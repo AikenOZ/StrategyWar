@@ -144,3 +144,7 @@ html.phone #ui:has(#toasts > :nth-child(1)) #bot .task .btn { min-height:2.1rem;
 html.phone .veil .menu > span.why { grid-column:1; text-align:right; }
 html.phone .veil .menu > .seg { grid-column:2; }
 html.phone .banner { flex-wrap:wrap; }
+
+html.phone #bot .task .btn.hero { min-height:3.1rem; }
+html.phone #bot .task .btn.hero b { font-size:1.1rem; padding:0; }
+html.phone #bot .task .btn.hero .ic-big { width:2.1rem; height:2.1rem; }

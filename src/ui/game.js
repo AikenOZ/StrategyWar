@@ -12,12 +12,13 @@ import { createFeed } from './feed.js';
 import { createInput } from './input.js';
 import { createMenu } from './menu.js';
 import { createTasks } from './tasks.js';
+import { createHints } from './hints.js';
 import { createWar } from './war.js';
 import { createBuild } from './build.js';
 import { isPhone, portrait } from './device.js';
 
 const PREF = 'pantheon.ui';
-export function loadPrefs() { try { return { scale: 1, quality: isPhone() ? 1 : 2, tasks: true, ...JSON.parse(localStorage.getItem(PREF) || '{}') }; } catch { return { scale: 1, quality: isPhone() ? 1 : 2, tasks: true }; } }
+export function loadPrefs() { try { return { scale: 1, quality: isPhone() ? 1 : 2, tasks: true, hints: true, ...JSON.parse(localStorage.getItem(PREF) || '{}') }; } catch { return { scale: 1, quality: isPhone() ? 1 : 2, tasks: true, hints: true }; } }
 export function savePrefs(p) { try { localStorage.setItem(PREF, JSON.stringify(p)); } catch {} }
 
 export function createGameUI({ root, canvas, world, session, renderer: R, app }) {
@@ -76,7 +77,7 @@ export function createGameUI({ root, canvas, world, session, renderer: R, app })
     },
     exit() { app.exit(); },
   };
-  G.feed = createFeed(G); G.hud = createHud(G); G.panel = createPanel(G); G.sheets = createSheets(G); G.input = createInput(G); G.menu = createMenu(G); G.war = createWar(G); G.build = createBuild(G); G.tasks = createTasks(G);
+  G.feed = createFeed(G); G.hud = createHud(G); G.panel = createPanel(G); G.sheets = createSheets(G); G.input = createInput(G); G.menu = createMenu(G); G.war = createWar(G); G.build = createBuild(G); G.tasks = createTasks(G); G.hints = createHints(G);
 
   const st0 = session.state; view.pid = session.pid; view.team = st0.players[session.pid]?.team ?? 0;
   R.update(st0, view); const me = G.me; if (me) { R.cam.focus(me.cap, 34, false); }
@@ -94,7 +95,7 @@ export function createGameUI({ root, canvas, world, session, renderer: R, app })
     }
     if (view.sel.army != null && !G.army(view.sel.army)) { view.sel.army = null; view.path = null; }
     else if (view.sel.army != null) { view.sel.p = G.army(view.sel.army).p; G.showPath(); }
-    G.hud.render(); G.panel.render(); G.war.render(); G.build.render(); G.sheets.render(); G.feed.render(); G.tasks.render(); G.input.render();
+    G.hud.render(); G.panel.render(); G.war.render(); G.build.render(); G.sheets.render(); G.feed.render(); G.tasks.render(); G.input.render(); G.hints.tick();
   }
   function loop(now) {
     if (!alive) return; raf = requestAnimationFrame(loop);

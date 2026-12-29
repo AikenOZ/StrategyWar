@@ -5,7 +5,7 @@ export function makeCam(w, canvas) {
   const cam = new THREE.PerspectiveCamera(40, 1, 0.3, 4000);
   const maxD = Math.max(w.HW, w.HH) * 2.6, minD = 5;
   const st = { x: 0, z: 0, d: maxD * 0.55, yaw: 0 }, goal = { ...st }; let gy = 0;
-  let anim = 0;
+  let anim = 0, held = false;
   const clampGoal = () => {
     goal.d = Math.min(maxD, Math.max(minD, goal.d));
     goal.x = Math.min(w.HW, Math.max(-w.HW, goal.x)); goal.z = Math.min(w.HH, Math.max(-w.HH, goal.z));
@@ -37,11 +37,21 @@ export function makeCam(w, canvas) {
       if (!a || !b || Math.hypot(a.x - b.x, a.z - b.z) > m) return api.pan(x0 - x1, y0 - y1);
       goal.x += a.x - b.x; goal.z += a.z - b.z; clampGoal(); st.x = goal.x; st.z = goal.z;
     },
+    /** Колесо: точка под курсором остаётся на месте. Считаем от цели камеры, иначе сдвиги складываются. */
     zoomAt(cx, cy, f) {
-      const g = ground(cx, cy); const before = g ? g.clone() : null; goal.d *= f; clampGoal();
-      if (before) { const k = 1 - goal.d / st.d; goal.x += (before.x - st.x) * k; goal.z += (before.z - st.z) * k; clampGoal(); }
-      anim = 1;
+      const now = { ...st }, at = () => { Object.assign(st, goal); apply(); cam.updateMatrixWorld(); return ground(cx, cy)?.clone(); };
+      const a = at(); goal.d *= f; clampGoal(); const b = at();
+      if (a && b) { goal.x += a.x - b.x; goal.z += a.z - b.z; clampGoal(); }
+      Object.assign(st, now); apply(); cam.updateMatrixWorld(); anim = 1;
     },
+    /** Два пальца: земля между ними едет и растёт точно вместе с ними, без догоняющего движения. */
+    pinch(x0, y0, x1, y1, f) {
+      Object.assign(goal, st); const a = ground(x0, y0)?.clone(); goal.d *= f; clampGoal(); st.d = goal.d; apply(); cam.updateMatrixWorld();
+      const b = ground(x1, y1); if (a && b) { goal.x += a.x - b.x; goal.z += a.z - b.z; clampGoal(); }
+      Object.assign(st, goal); apply(); cam.updateMatrixWorld();
+    },
+    /** Пока пальцы на экране, высота прицела не меняется: иначе карта всплывает под рукой. */
+    hold(on) { held = on; },
     rotate(d) { goal.yaw += d; st.yaw = goal.yaw; },
     level() { return st.d > 95 ? 'map' : st.d > 26 ? 'prov' : 'street'; },
     get() { return { ...goal }; },
@@ -51,7 +61,7 @@ export function makeCam(w, canvas) {
       const k = 1 - Math.exp(-dt * 9);
       st.x += (goal.x - st.x) * k; st.z += (goal.z - st.z) * k; st.yaw += (goal.yaw - st.yaw) * k;
       st.d = Math.exp(Math.log(st.d) + (Math.log(goal.d) - Math.log(st.d)) * k);
-      const g = api.groundAt ? Math.max(0, api.groundAt(st.x, st.z)) * Math.max(0, 1 - st.d / 80) : 0; gy += (g - gy) * (1 - Math.exp(-dt * 4)); apply();
+      const g = api.groundAt ? Math.max(0, api.groundAt(st.x, st.z)) * Math.max(0, 1 - st.d / 80) : 0; if (!held) gy += (g - gy) * (1 - Math.exp(-dt * 4)); apply();
     },
   };
   apply(); return api;

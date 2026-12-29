@@ -107,6 +107,7 @@ export class Overlays {
     for (const [id,pos] of positions) {
       if (id !== selected && !group?.includes(id)) continue;
       const s = id === selected ? size : size*.9;
+      if (pos.marks?.length) { for (const m of pos.marks) mark(m.x,m.y,m.z,m.s); continue; }
       mark(pos.x,pos.y,pos.z,Math.max(s,pos.r || 0));
       if (ring.count === ring.instanceMatrix.count) break;
     }

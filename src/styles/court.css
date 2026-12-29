@@ -339,3 +339,22 @@
 #ui #bot .task .tx { position:absolute; right:.15rem; top:.15rem; min-width:1.8rem; height:1.8rem; color:var(--gold); font-size:1.15rem; }
 #bot .task :is(.quest,.why,b) { padding-right:1.5rem; }
 #ui .btn.main .ic { color:inherit; }
+
+/* крупная главная кнопка и карточка клетки */
+#ui .btn.hero { display:flex; width:100%; justify-content:flex-start; align-items:center; gap:.7rem; min-height:4rem; padding:.6rem .8rem; margin:.4rem 0; text-align:left; white-space:normal; border-radius:.55rem; }
+#ui .btn.hero .ic-big { flex:none; display:grid; place-items:center; width:2.6rem; height:2.6rem; border-radius:.45rem; background:#00000026; font-style:normal; }
+#ui .btn.hero .g { display:grid; gap:.1rem; min-width:0; flex:1; }
+#ui .btn.hero b { font:600 1.2rem/1.15 var(--serif); }
+#ui .btn.hero span span { font-size:.84rem; font-weight:400; line-height:1.25; }
+#ui .btn.hero em { font-style:normal; font-size:.95rem; }
+#ui .btn.hero small { color:#ff9d7d; font-size:.82rem; font-weight:400; }
+#ui .btn.hero.main { box-shadow:0 0 0 1px #ffe2a0 inset,0 3px 12px #0006; }
+#ui .btn.hero.main em .neg { color:#8f1d0c; }
+#ui .btn.wide { display:flex; width:100%; margin-top:.4rem; }
+#ui .cell { line-height:1.35; }
+#ui .cell p { margin:.25rem 0; }
+#ui .cell > b { font:600 1.1rem var(--serif); }
+#ui .cell-no { display:grid; gap:.2rem; padding:.6rem .7rem; margin:.4rem 0; border:1px solid var(--line); border-radius:.5rem; background:#0003; }
+#ui .cell-no span { color:var(--ash); line-height:1.35; }
+#ui .cell-no.grow { border-color:var(--gold); }
+#bot .task .btn.hero { min-height:3rem; padding:.3rem .6rem; margin:.15rem 0 0; }

@@ -11,7 +11,7 @@ import { tileAt, key } from '../sim/hex.js';
 
 const CAPS = { tree: 9000, pine: 7000, rock: 4000, bush: 3000, reed: 2500, cactus: 1000, horse: 600, marker: 1200, crop: 6000, sheep: 400,
   spikes: 6000, channel: 6000, gate: 450, keep: 160, pennant: 160, sails: 128, smoke: 256, cottage: 1200,
-  house: 7000, house2: 1500, towerHouse: 300, scaffold: 400, tribe: 300, ruin: 200, lair: 200, shrine: 20, wall1: 6000, wall2: 6000, wall3: 6000, wallBroken: 3000, tower: 2500, road: 8000 };
+  house: 7000, house2: 1500, towerHouse: 300, scaffold: 400, tribe: 300, ruin: 200, lair: 200, shrine: 20, wall1: 6000, wall2: 6000, wall3: 6000, wallBroken: 3000, tower: 2500, tower1: 1500, road: 8000 };
 
 export class Near {
   constructor(w, Y, models, edges, scene) {

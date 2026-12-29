@@ -6,6 +6,11 @@ export function order(G, cmd, html, cls = 'btn sm', hint = '') {
   const err = G.can(cmd).err;
   return `<button class="${cls}${err ? ' blocked' : ''}" data-a="order" data-c="${esc(JSON.stringify(cmd))}" title="${esc([hint, err].filter(Boolean).join(' · '))}">${html}</button>`;
 }
+/** Главное действие земли: крупная кнопка с пояснением, ценой и причиной, если пока нельзя. */
+export function hero(G, cmd, ic, title, text, price) {
+  const err = G.can(cmd).err;
+  return order(G, cmd, `<i class="ic-big">${ic}</i><span class="g"><b>${title}</b><span>${text}</span><em>${price}</em>${err ? '<small>' + esc(err) + '</small>' : ''}</span>`, 'btn hero' + (err ? '' : ' main'));
+}
 export function bind(G, node, fn) {
   delegate(node, 'click', (a, d, e, target) => {
     if (a === 'order') {

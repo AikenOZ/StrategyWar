@@ -2,7 +2,7 @@ import { tt, isPhone } from './device.js';
 import { islandPanel } from './voyages.js';
 import { districtSize } from '../sim/district.js';
 import { miningPlan } from '../sim/mining.js';
-import { isHut } from '../sim/campaign.js';
+import { isHut, campaignInfo, settleTime } from '../sim/campaign.js';
 import { catchLabel } from '../sim/fishing.js';
 import { frozen, crossingsAt, crossingTime, crossingAttack, bridgeCost, bridgeTime, floodForecast } from '../sim/river.js';
 import { createPortrait } from './portrait.js';
@@ -20,7 +20,8 @@ import { el, esc, patch } from './dom.js';
 import { cost, out, ptag, pct, num, BI, UI_, secs, lackTxt, plural } from './fmt.js';
 import { closed } from '../sim/passes.js';
 import { tide, climate, cold, coverage, delay } from '../sim/weather.js';
-import { bar, bind, order, queueName, sec } from './widgets.js';
+import { bar, bind, hero, order, queueName, sec } from './widgets.js';
+import { cellBuild, cellInfo, cellNote } from './cell.js';
 import { createAttack, unitIcon } from './attack.js';
 import { siegeScreen, homeGuard } from './siege.js';
 import { icon } from './icons.js';
@@ -90,9 +91,9 @@ export function createPanel(G) {
   const atk = createAttack(G);
   box.append(head,atk.root,body); G.root.append(box);
   let portrait, full = -1;
-  let tab = 'town', group = 'Еда', prev = -1, demolAsk = -1; const ui = { muster: 0, swap: -1, reloc: -1, ask: '' };
+  let tab = 'town', group = 'Еда', prev = -1, demolAsk = -1; const ui = { more: false, muster: 0, swap: -1, reloc: -1, ask: '' };
   function open() {
-    G.sheet = ''; box.hidden = false;
+    G.sheet = ''; box.hidden = false; ui.more = false;
     if (prev !== G.sel.p || G.sel.army != null || G.sel.s>=0) {
       G.view.worker = null; prev = G.sel.p; tab = 'town'; group = 'Еда'; body.scrollTop = 0;
     }
@@ -162,7 +163,12 @@ export function createPanel(G) {
   function town(p, v) {
     const pl = G.me, next = D.SETTLE[v.lv+1], wall = D.WALL[v.wall+1];
     const imp = (t,x) => x ? order(G,{t,p},x.n + '<small>' + cost(mulCost(x.cost,costK(pl)),pl) + '</small>', 'btn') : '';
-    return `${moodBlock(p,v)}${warmth(p,v)}${sec('Развитие')}<div class="acts2">${imp('lvup',next)}${imp('wall',wall)}
+    // Главное сверху: как вырасти. Шалаш растёт сам, когда выполнены условия.
+    const info = isHut(G.st,p) && campaignInfo(G.st,pl), rising = v.q.find(j=>j.k==='lv');
+    const grow = info ? `<div class="cell-no grow"><b>Шалаш → Хутор</b><span>Нужно: ${esc(info.goal)}. Сейчас жителей ${Math.floor(v.pop)}.</span>${bar(info.progress)}</div>`
+      : rising ? '<div class="cell-no grow"><b>Поднимаем поселение</b><span>'+D.SETTLE[rising.lv].n+' · '+secs(rising.t)+'</span>'+bar(1-rising.t/rising.T)+'</div>'
+      : next ? hero(G,{t:'lvup',p},icon('up',{size:26}),(isCap(G.st,p)?'Расширить столицу: ':'Поднять: ')+next.n.toLowerCase(),'Участков '+next.plots+', домов на '+next.cap+' жителей',cost(mulCost(next.cost,costK(pl)),pl)+' · '+secs(next.t)) : '';
+    return `${grow}${moodBlock(p,v)}${warmth(p,v)}${sec('Развитие')}<div class="acts2">${imp('wall',wall)}
       ${!v.road ? order(G,{t:'road',p},'Проложить дорогу<small>'+ cost(D.ROAD.cost,pl)+'</small>','btn','Между двумя провинциями с дорогами войска идут в 1,6 раза быстрее') : ''}
       ${order(G,{t:'auto',p,v:!v.auto},v.auto ? 'Отключить стройку' : 'Автостройка', 'btn'+(v.auto?' on':''))}</div>
       ${v.wall?sec('Укрепления по всей стене')+['moat','stakes'].map(k=>{
@@ -289,6 +295,11 @@ export function createPanel(G) {
     if (bsel) { atk.reset(); G.view.worker = null;
       patch(head,`<button class="ib x" data-a="close" aria-label="Закрыть">${icon('close',{size:16})}</button><h2>${BI[bsel.k]} ${esc(D.BLD[bsel.k].n)}</h2><div class="why">${esc(provName(G.world,p))} · уровень ${bsel.lv} <button class="btn sm ghost" data-a="toland">К земле</button></div>`);
       return patch(body, (bsel.k==='yard'?dock(G,p,bsel):'')+build(p,v)); }
+    // Своя клетка без здания: что это и что сюда поставить. Центр открывает всю землю.
+    const plot = own && !a && G.sel.s > 0;
+    if (plot) { atk.reset(); G.view.worker = null; const c = cellInfo(G.world,p,G.sel.s);
+      patch(head,`<button class="ib x" data-a="close" aria-label="Закрыть">${icon('close',{size:16})}</button><h2>${esc(c.name)}</h2><div class="why">${esc(provName(G.world,p))} · участков занято ${used(v)} из ${plots(G.st,p)}</div><button class="btn sm wide" data-a="toland">Вся земля «${esc(provName(G.world,p))}» →</button>`);
+      return patch(body, cellBuild(G,p,G.sel.s,ui.more)); }
     const region = seen && climate(G.world, G.st, p);
     const title = G.view.group.length>1 ? 'Отряды · '+G.view.group.length : a ? (a.colony?'Поселенцы · ':'Войско · ')+ Math.round(count(a.u)) : provName(G.world,p);
     patch(head,`<button class="ib x" data-a="close" aria-label="Закрыть">${icon('close',{size:16})}</button><h2>${esc(title)}</h2>
@@ -332,9 +343,10 @@ export function createPanel(G) {
           const mine=miningPlan(G.world,v,p);
           if(mine) html+='<p>Горные работы · '+secs(mine.t)+'</p>Добыча '+cost(mine.yieldOre)+'<p>Затем хутор и '+D.BLD[mine.k].n.toLowerCase()+'</p>';
           if(G.world.isle[p] && !G.world.nb[p].some(q=>G.st.prov[q].o===G.pid) && !G.st.armies.some(a=>a.o===G.pid && a.landed===p && a.p===p && a.to<0)) html+=overseas(G,p);
-          else html+=order(G,{t:'settle',p},(mine?'Начать горные работы':'Основать хутор')+' · '+cost(settleCost(G.me),G.me));
+          else html=hero(G,{t:'settle',p},icon('build',{size:26}),mine?'Начать горные работы':'Основать хутор','Земля станет твоей через '+secs(settleTime(G.st)+(mine?.t||0))+'. Участков '+D.SETTLE[1].plots+', домов на '+D.SETTLE[1].cap+' жителей',cost(settleCost(G.me),G.me))+html;
         }
               } else html += '<button class="btn" data-a="sheet" data-s="dip">Переговоры</button>';
+      if (G.sel.s >= 0) html += cellNote(G,p,G.sel.s);
     } else html += '<p>Земля ещё не исследована.</p>';
     if(!own && !(seen && G.world.isle[p])) {
       const scouts=scoutsOf(G.st,G.pid);
@@ -374,7 +386,8 @@ export function createPanel(G) {
     if (a === 'group') group=d.k;
     if (a === 'tile' && ui.reloc >= 0 && G.sel.s === ui.reloc) { if (G.send({t:'relocate',p:G.sel.p,s:ui.reloc,to:+d.s})) ui.reloc = -1; G.dirty(); return; }
     if (a === 'tile') { body.scrollTop=0; G.sel.s=+d.s; ui.swap = ui.reloc = -1; }
-    if (a === 'toland') { G.sel.s = -1; ui.swap = ui.reloc = -1; }
+    if (a === 'cellmore') ui.more = !ui.more;
+    if (a === 'toland') { G.sel.s = -1; body.scrollTop = 0; ui.swap = ui.reloc = -1; }
     if (a === 'buildbar') G.build.open(true);
     if (a === 'swap') { ui.swap = ui.swap === G.sel.s ? -1 : G.sel.s; ui.reloc = -1; }
     if (a === 'reloc') { ui.reloc = ui.reloc === G.sel.s ? -1 : G.sel.s; ui.swap = -1; }

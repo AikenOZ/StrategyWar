@@ -2,9 +2,13 @@ import { campaignInfo } from '../sim/campaign.js';
 import { bar } from './widgets.js';
 import { BLD } from '../sim/data.js';
 import { bldCost } from '../sim/rules.js';
-import { patch, delegate } from './dom.js';
+import { esc, patch, delegate } from './dom.js';
 import { cost, secs } from './fmt.js';
 import { targetName } from './attack.js';
+import { settleSpot } from './hints.js';
+import { settleCost } from '../sim/rules.js';
+import { provName } from '../sim/worldgen.js';
+import { icon } from './icons.js';
 
 const stages = [
   ['farm','Обеспечь людей едой'],
@@ -18,7 +22,7 @@ const stages = [
 
 export function createTasks(G) {
   const box = G.hud.taskBox;
-  let plan, attackP = -1;
+  let plan, attackP = -1, spot = -1, spotAt = -9;
   const put = html => patch(box, html + '<button class="ib tx" data-a="hide" aria-label="Скрыть задание" title="Скрыть задание">×</button>');
   function render() {
     box.hidden = !G.prefs.tasks;
@@ -36,6 +40,12 @@ export function createTasks(G) {
       return;
     }
     attackP = -1;
+    // Можно расшириться: крупная кнопка вместо очередного шага.
+    if (Math.abs(G.st.time - spotAt) >= 2) { spotAt = G.st.time; spot = settleSpot(G); }
+    if (spot >= 0) {
+      put(`<div class="why">Можно расшириться · ${esc(provName(G.world, spot))}</div><button class="btn main hero" data-a="settle"><i class="ic-big">${icon('build',{size:24})}</i><span class="g"><b>Основать хутор</b><em>${cost(settleCost(G.me),G.me)}</em></span></button>`);
+      return;
+    }
     const [k, title] = info?.stage === 1 && !built.some(b=>b.k==='lumber') ? ['lumber'] : stages[i] || [];
     const j = k && lands.flatMap(v=>v.q).find(x=>x.b===k);
     const site = !j && k && G.bestFor(k);
@@ -54,6 +64,7 @@ export function createTasks(G) {
   delegate(box,'click', a=>{
     if (a==='hide') { G.prefs.tasks=false; G.savePrefs(); render(); G.dirty(); return G.feed.toast('Задания скрыты. Вернуть: меню ☰ → «Показать задания»'); }
     if (a==='attack' && attackP >= 0) { G.select({p:attackP}); G.focus(attackP,40); return; }
+    if (a==='settle') { if (spot >= 0) { G.focus(spot,34); G.select({p:spot}); } return; }
     if (a==='lands') G.openSheet('list');
     else if (a==='tech'||a==='goals') G.openSheet(a);
     else if (plan) {
